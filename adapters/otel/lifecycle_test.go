@@ -46,7 +46,7 @@ func TestPublicationSurvivesSamplingAndSDKShutdown(t *testing.T) {
 	if err != nil {
 		t.Fatalf("wrap publisher: %v", err)
 	}
-	if err := publisher.Publish(context.Background(), outbox.Envelope{}); err != want {
+	if err := publisher.Publish(context.Background(), outbox.Envelope{}); err != want { //nolint:errorlint // the instrumented wrapper must return the delegate's error unchanged
 		t.Fatalf("publish error = %v, want exact %v", err, want)
 	}
 	if downstream.calls != 1 {

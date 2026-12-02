@@ -50,7 +50,7 @@ func TestSuccessorPreservesKafkaSafeFailureContract(t *testing.T) {
 	publishErr := publisher.Publish(t.Context(), outbox.Envelope{
 		ID: "event-1", Topic: "events", PayloadVersion: 1,
 	})
-	if !errors.Is(publishErr, cause) || publishErr.Error() != "outbox/gokafka: publish failed" {
+	if publishErr == nil || !errors.Is(publishErr, cause) || publishErr.Error() != "outbox/gokafka: publish failed" {
 		t.Fatalf("Publish() error = %v", publishErr)
 	}
 }

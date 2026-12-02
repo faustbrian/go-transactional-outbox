@@ -2,6 +2,13 @@
 
 All notable changes to this module are documented here.
 
+## [Unreleased]
+
+### Changed
+
+- List every delivery state explicitly in the publish switch for the Golib
+  lint floor. Behavior is unchanged.
+
 ## [2.1.1] - 2026-11-26
 
 ### Security

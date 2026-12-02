@@ -2,6 +2,13 @@
 
 All notable changes to this module are documented here.
 
+## [Unreleased]
+
+### Changed
+
+- List every `reflect.Kind` and management classification explicitly in
+  the publisher switches for the Golib lint floor. Behavior is unchanged.
+
 ## [3.0.1] - 2026-11-26
 
 ### Security

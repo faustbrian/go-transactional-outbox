@@ -877,6 +877,9 @@ func (rows *faultRows) Scan(destinations ...any) error {
 	if rows.scanErr != nil {
 		return rows.scanErr
 	}
+	if len(destinations) < 5 {
+		return errors.New("fake rows: too few scan destinations")
+	}
 	*destinations[0].(*string) = "message-id"
 	*destinations[4].(*[]byte) = rows.metadata
 
@@ -929,6 +932,9 @@ type faultRow struct {
 type boolRow bool
 
 func (row boolRow) Scan(destinations ...any) error {
+	if len(destinations) == 0 {
+		return errors.New("bool row: no scan destination")
+	}
 	*destinations[0].(*bool) = bool(row)
 
 	return nil
