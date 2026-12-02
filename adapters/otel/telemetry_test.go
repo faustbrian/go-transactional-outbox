@@ -171,7 +171,7 @@ func TestWrappedPublisherContainsPropagationPanic(t *testing.T) {
 		t.Fatalf("wrap publisher: %v", err)
 	}
 
-	if err := publisher.Publish(context.Background(), outbox.Envelope{}); err != want {
+	if err := publisher.Publish(context.Background(), outbox.Envelope{}); err != want { //nolint:errorlint // the instrumented wrapper must return the delegate's error unchanged
 		t.Fatalf("publish error = %v, want exact %v", err, want)
 	}
 }
@@ -667,7 +667,7 @@ func TestWrappedPublisherPreservesCompletionSemantics(t *testing.T) {
 	if err != nil {
 		t.Fatalf("wrap failure publisher: %v", err)
 	}
-	if err := wrapper.Publish(context.Background(), envelope); err != wantError {
+	if err := wrapper.Publish(context.Background(), envelope); err != wantError { //nolint:errorlint // the instrumented wrapper must return the delegate's error unchanged
 		t.Fatalf("failure error = %v, want exact %v", err, wantError)
 	}
 
@@ -730,7 +730,7 @@ func TestWrappedPublisherPreservesOptionalHealthContract(t *testing.T) {
 		t.Fatal("wrapped publisher lost Health contract")
 	}
 	ctx := context.WithValue(context.Background(), contextKey{}, "context-value")
-	if err := health.Health(ctx); err != want {
+	if err := health.Health(ctx); err != want { //nolint:errorlint // the instrumented wrapper must return the delegate's error unchanged
 		t.Fatalf("health error = %v, want exact %v", err, want)
 	}
 	if downstream.healthCalls != 1 || downstream.healthContext.Value(contextKey{}) != "context-value" {
@@ -772,7 +772,7 @@ func TestWrappedPublisherContainsTracerStartPanic(t *testing.T) {
 		t.Fatalf("wrap publisher: %v", err)
 	}
 
-	if err := publisher.Publish(context.Background(), outbox.Envelope{}); err != want {
+	if err := publisher.Publish(context.Background(), outbox.Envelope{}); err != want { //nolint:errorlint // the instrumented wrapper must return the delegate's error unchanged
 		t.Fatalf("publish error = %v, want exact %v", err, want)
 	}
 }
@@ -815,7 +815,7 @@ func TestWrappedPublisherContainsSpanStatusPanic(t *testing.T) {
 		t.Fatalf("wrap publisher: %v", err)
 	}
 
-	if err := publisher.Publish(context.Background(), outbox.Envelope{}); err != want {
+	if err := publisher.Publish(context.Background(), outbox.Envelope{}); err != want { //nolint:errorlint // the instrumented wrapper must return the delegate's error unchanged
 		t.Fatalf("publish error = %v, want exact %v", err, want)
 	}
 }

@@ -193,6 +193,9 @@ func ClassifyError(err error) relay.ErrorClass {
 	switch categorized.Category() {
 	case kafka.ErrorPermanent, kafka.ErrorOversized:
 		return relay.ErrorPermanent
+	case kafka.ErrorUnknown, kafka.ErrorRetryable, kafka.ErrorAuthorization, kafka.ErrorFenced,
+		kafka.ErrorTimeout, kafka.ErrorCanceled, kafka.ErrorShutdown, kafka.ErrorAmbiguous, kafka.ErrorFatal:
+		fallthrough
 	default:
 		return relay.ErrorTransient
 	}

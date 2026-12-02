@@ -1,6 +1,7 @@
 package outboxotel_test
 
 import (
+	"context"
 	"encoding/json"
 	"go/ast"
 	"go/parser"
@@ -20,7 +21,7 @@ const outboxImportPath = "github.com/faustbrian/go-transactional-outbox/v2"
 func declaredOutboxConventions(t *testing.T) ([]outbox.Operation, []outbox.Outcome) {
 	t.Helper()
 
-	command := exec.Command("go", "list", "-m", "-json", outboxImportPath)
+	command := exec.CommandContext(context.Background(), "go", "list", "-m", "-json", outboxImportPath)
 	output, err := command.Output()
 	if err != nil {
 		t.Fatalf("locate outbox convention package: %v", err)

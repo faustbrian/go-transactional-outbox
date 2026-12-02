@@ -329,6 +329,8 @@ func (relay *Relay) RunOnce(ctx context.Context) (Result, error) {
 					result.DeadLettered++
 				case transitionReleased:
 					result.Released++
+				case transitionNone:
+					// Other values need no handling here.
 				}
 				if transitionErr != nil {
 					transitionErrors = append(transitionErrors, transitionErr)

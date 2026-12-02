@@ -6,6 +6,13 @@ format follows Keep a Changelog, and releases follow Semantic Versioning.
 Schema, envelope encoding, delivery semantics, exported errors, metrics, and
 publisher contracts are public compatibility surfaces.
 
+## Unreleased
+
+### Changed
+
+- List every relay transition explicitly in the relay switch for the Golib
+  lint floor. Relay behavior is unchanged.
+
 ## 2.1.1 - 2026-11-26
 
 ### Security

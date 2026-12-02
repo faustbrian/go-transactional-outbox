@@ -231,6 +231,11 @@ func nilQueue(queue Queue) bool {
 	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map,
 		reflect.Pointer, reflect.Slice:
 		return value.IsNil()
+	case reflect.Invalid, reflect.Bool, reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr,
+		reflect.Float32, reflect.Float64, reflect.Complex64, reflect.Complex128, reflect.Array, reflect.String,
+		reflect.Struct, reflect.UnsafePointer:
+		fallthrough
 	default:
 		return false
 	}
@@ -327,6 +332,8 @@ func queueFailureOutcome(err error) (Acceptance, Disposition) {
 			return AcceptanceUnknown, DispositionRetryable
 		case management.ClassificationCanceled:
 			return AcceptanceUnknown, DispositionCanceled
+		case management.ClassificationInfrastructure:
+			fallthrough
 		default:
 			return AcceptanceUnknown, DispositionRetryable
 		}

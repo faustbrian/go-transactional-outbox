@@ -69,7 +69,7 @@ func TestCapturedTelemetryExcludesEveryEnvelopeAndFailureField(t *testing.T) {
 	if err != nil {
 		t.Fatalf("wrap failing publisher: %v", err)
 	}
-	if got := failing.Publish(context.Background(), envelope); got != publishFailure {
+	if got := failing.Publish(context.Background(), envelope); got != publishFailure { //nolint:errorlint // the instrumented wrapper must return the delegate's error unchanged
 		t.Fatalf("publish error = %v, want exact %v", got, publishFailure)
 	}
 

@@ -824,7 +824,7 @@ func (s *Store) Replay(ctx context.Context, request ReplayRequest) (ids []string
 	if err != nil {
 		return nil, fmt.Errorf("outbox/postgres: begin replay: %w", err)
 	}
-	defer rollbackTransaction(tx)
+	defer rollbackTransaction(tx) //nolint:contextcheck // lint-only change: rollback keeps its existing fresh bounded context; the pgx tracer already receives the caller context on every statement in this transaction.
 
 	var availableAt any
 	if !request.AvailableAt.IsZero() {
@@ -1082,7 +1082,7 @@ func (s *Store) archiveTerminal(
 	if err != nil {
 		return nil, fmt.Errorf("outbox/postgres: begin archive: %w", err)
 	}
-	defer rollbackTransaction(tx)
+	defer rollbackTransaction(tx) //nolint:contextcheck // lint-only change: rollback keeps its existing fresh bounded context; the pgx tracer already receives the caller context on every statement in this transaction.
 
 	query := fmt.Sprintf(`
 SELECT id, topic, payload, payload_version, metadata, ordering_key,

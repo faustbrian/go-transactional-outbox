@@ -2,6 +2,13 @@
 
 All notable changes to this module are documented here.
 
+## [Unreleased]
+
+### Changed
+
+- List every error category explicitly in the publish classification switch
+  for the Golib lint floor. Classification is unchanged.
+
 ## [3.0.1] - 2026-11-26
 
 ### Security

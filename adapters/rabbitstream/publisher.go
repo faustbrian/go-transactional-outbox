@@ -102,6 +102,8 @@ func (publisher *Publisher) Publish(ctx context.Context, envelope outbox.Envelop
 		return publishError{cause: rabbitstream.ErrBrokerRejected}
 	case rabbitstream.DeliveryAmbiguous:
 		return publishError{cause: rabbitstream.ErrPublishAmbiguous}
+	case rabbitstream.DeliveryNotSent:
+		fallthrough
 	default:
 		return publishError{cause: ErrUnconfirmed}
 	}

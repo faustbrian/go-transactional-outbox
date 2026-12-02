@@ -183,7 +183,7 @@ func FuzzWrappedPublicationIsolation(f *testing.F) {
 			defer func() { gotPanic = recover() }()
 			gotErr = publisher.Publish(ctx, envelope)
 		}()
-		if gotErr != wantErr || gotPanic != wantPanic {
+		if gotErr != wantErr || gotPanic != wantPanic { //nolint:errorlint // the instrumented wrapper must return the delegate's error unchanged
 			t.Fatalf("publish error/panic = %v/%#v, want exact %v/%#v", gotErr, gotPanic, wantErr, wantPanic)
 		}
 		if downstream.calls != 1 || !reflect.DeepEqual(downstream.envelope, envelope) {

@@ -310,7 +310,7 @@ func TestPublisherConvertsQueuePanicToUnknownAcceptanceWithoutLeakingIt(t *testi
 	if !errors.Is(publishErr, outboxqueue.ErrQueuePanic) || outboxqueue.OutcomeOf(publishErr) != want {
 		t.Fatalf("panic error/outcome = %v/%#v", publishErr, outboxqueue.OutcomeOf(publishErr))
 	}
-	if bytes.Contains([]byte(publishErr.Error()), []byte("sensitive-detail")) {
+	if publishErr == nil || bytes.Contains([]byte(publishErr.Error()), []byte("sensitive-detail")) {
 		t.Fatalf("panic value leaked in error: %v", publishErr)
 	}
 }
@@ -687,7 +687,7 @@ func TestPublisherPreservesQueueFailure(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create publisher: %v", err)
 	}
-	if err := publisher.Publish(context.Background(), validEnvelope()); !errors.Is(err, queueErr) {
+	if err := publisher.Publish(context.Background(), validEnvelope()); err == nil || !errors.Is(err, queueErr) {
 		t.Fatalf("publish error = %v, want %v", err, queueErr)
 	} else if bytes.Contains([]byte(err.Error()), []byte("sensitive-detail")) {
 		t.Fatalf("publish error leaked backend diagnostics: %v", err)
@@ -714,7 +714,7 @@ func TestPublisherErrorsDoNotLeakEnvelopeOrBackendSecrets(t *testing.T) {
 	envelope.Payload = []byte(payloadSecret)
 	envelope.Metadata = map[string]string{"private": metadataSecret}
 	publishErr := publisher.Publish(context.Background(), envelope)
-	if !errors.Is(publishErr, queueErr) {
+	if publishErr == nil || !errors.Is(publishErr, queueErr) {
 		t.Fatalf("publication error no longer preserves backend identity: %v", publishErr)
 	}
 	for _, secret := range []string{

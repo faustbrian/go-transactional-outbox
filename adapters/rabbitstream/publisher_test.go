@@ -278,7 +278,7 @@ func TestPublisherContainsClientPanicAsAmbiguousAndRejectsNilContext(t *testing.
 		outboxrabbitstream.ClassifyError(panicErr) != relay.ErrorTransient {
 		t.Fatalf("panic error/class = %v/%v", panicErr, outboxrabbitstream.ClassifyError(panicErr))
 	}
-	if panicErr.Error() != "outbox/gorabbitstream: publish failed" {
+	if panicErr == nil || panicErr.Error() != "outbox/gorabbitstream: publish failed" {
 		t.Fatalf("panic diagnostic = %q", panicErr)
 	}
 
