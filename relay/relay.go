@@ -98,7 +98,7 @@ type Config struct {
 	Owner string
 	// BatchSize Per-RunOnce claim count, default 100 and maximum 1000.
 	BatchSize int
-	// Workers Per-RunOnce publication workers, default runtime.GOMAXPROCS(0) and maximum 256; not an instance-wide guard.
+	// Workers Per-RunOnce publication workers, default runtime.GOMAXPROCS(0) capped at the maximum 256; not an instance-wide guard.
 	Workers int
 	// LeaseDuration Claim/renewal duration, default 30 seconds and maximum 24 hours; not a publish timeout.
 	LeaseDuration time.Duration
@@ -168,7 +168,7 @@ func New(store Store, publisher Publisher, config Config) (*Relay, error) {
 		config.BatchSize = defaultBatchSize
 	}
 	if config.Workers == 0 {
-		config.Workers = runtime.GOMAXPROCS(0)
+		config.Workers = min(runtime.GOMAXPROCS(0), maximumWorkers)
 	}
 	if config.LeaseDuration == 0 {
 		config.LeaseDuration = defaultLeaseDuration

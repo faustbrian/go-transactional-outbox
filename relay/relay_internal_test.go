@@ -43,7 +43,7 @@ func TestNewAppliesEveryRuntimeDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create relay: %v", err)
 	}
-	if relay.config.BatchSize != defaultBatchSize || relay.config.Workers != runtime.GOMAXPROCS(0) ||
+	if relay.config.BatchSize != defaultBatchSize || relay.config.Workers != min(runtime.GOMAXPROCS(0), maximumWorkers) ||
 		relay.config.LeaseDuration != defaultLeaseDuration ||
 		relay.config.LeaseRenewalInterval != defaultLeaseDuration/2 ||
 		relay.config.MaxAttempts != defaultMaxAttempts ||
@@ -262,7 +262,23 @@ func TestNewDefaultsWorkersToGOMAXPROCS(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create relay: %v", err)
 	}
-	if relay.config.Workers != want {
+	if relay.config.Workers != min(want, maximumWorkers) {
 		t.Fatalf("default workers = %d, want GOMAXPROCS %d", relay.config.Workers, want)
+	}
+}
+
+// TestNewCapsDefaultWorkersAtMaximum sets GOMAXPROCS above the worker
+// maximum and expects the default to be capped rather than rejected. It
+// changes process state, so it is not parallel.
+func TestNewCapsDefaultWorkersAtMaximum(t *testing.T) {
+	previous := runtime.GOMAXPROCS(maximumWorkers + 1)
+	t.Cleanup(func() { runtime.GOMAXPROCS(previous) })
+
+	relay, err := New(&internalStore{}, internalPublisher{}, Config{Owner: "relay"})
+	if err != nil {
+		t.Fatalf("create relay: %v", err)
+	}
+	if relay.config.Workers != maximumWorkers {
+		t.Fatalf("default workers = %d, want the maximum %d", relay.config.Workers, maximumWorkers)
 	}
 }
