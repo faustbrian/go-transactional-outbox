@@ -19,6 +19,8 @@ publisher contracts are public compatibility surfaces.
   `runtime.NumCPU()`. It follows a container's CPU limit, so a pod limited to
   two CPUs on a large node no longer starts a publication worker for every CPU
   on the node.
+  The default is capped at the 256-worker maximum, so a default above 256 is
+  now capped where `New` used to reject the configuration.
 
 ## 2.1.1 - 2026-11-26
 

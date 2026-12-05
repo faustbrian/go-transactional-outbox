@@ -263,7 +263,7 @@ func TestNewDefaultsWorkersToGOMAXPROCS(t *testing.T) {
 		t.Fatalf("create relay: %v", err)
 	}
 	if relay.config.Workers != min(want, maximumWorkers) {
-		t.Fatalf("default workers = %d, want GOMAXPROCS %d", relay.config.Workers, want)
+		t.Fatalf("default workers = %d, want %d", relay.config.Workers, min(want, maximumWorkers))
 	}
 }
 
