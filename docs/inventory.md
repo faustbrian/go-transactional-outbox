@@ -69,7 +69,7 @@ zero time and never changes a database transition.
 | Runtime | `Relay`; `New`; `Run`; `RunOnce`; `Readiness`; `Result` with claimed, published, delivered, retried, dead-lettered, and released counts |
 | Errors | `ErrStoreRequired`, `ErrPublisherRequired`, `ErrPublisherPanic`, `ErrClassifierPanic`, `ErrInvalidErrorClass`, `ErrBackoffPanic`, `ErrInvalidBackoff`, `ErrHeartbeatPanic`, `ErrClaimBatchOverflow`, `ErrOwnerRequired`, `ErrInvalidConfig` |
 
-Defaults are batch 100, `runtime.NumCPU()` workers, 30-second leases,
+Defaults are batch 100, `runtime.GOMAXPROCS(0)` workers, 30-second leases,
 half-lease renewal, 10 attempts, one-second polling, five-second detached
 transition cleanup, and at most one minute of retry backoff. A full batch is
 repolled immediately; a partial batch waits once. Absolute ceilings are 1,000

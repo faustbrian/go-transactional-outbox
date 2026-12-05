@@ -43,7 +43,7 @@ func TestNewAppliesEveryRuntimeDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create relay: %v", err)
 	}
-	if relay.config.BatchSize != defaultBatchSize || relay.config.Workers != runtime.NumCPU() ||
+	if relay.config.BatchSize != defaultBatchSize || relay.config.Workers != runtime.GOMAXPROCS(0) ||
 		relay.config.LeaseDuration != defaultLeaseDuration ||
 		relay.config.LeaseRenewalInterval != defaultLeaseDuration/2 ||
 		relay.config.MaxAttempts != defaultMaxAttempts ||
@@ -248,3 +248,21 @@ type internalPublisher struct{}
 func (internalPublisher) Publish(context.Context, outbox.Envelope) error { return nil }
 
 func (internalPublisher) Health(context.Context) error { return nil }
+
+// TestNewDefaultsWorkersToGOMAXPROCS sets GOMAXPROCS above the CPU count, as a
+// container CPU limit sets it below, and expects the default worker count to
+// follow it rather than runtime.NumCPU. It changes process state, so it is
+// not parallel.
+func TestNewDefaultsWorkersToGOMAXPROCS(t *testing.T) {
+	want := runtime.NumCPU() + 1
+	previous := runtime.GOMAXPROCS(want)
+	t.Cleanup(func() { runtime.GOMAXPROCS(previous) })
+
+	relay, err := New(&internalStore{}, internalPublisher{}, Config{Owner: "relay"})
+	if err != nil {
+		t.Fatalf("create relay: %v", err)
+	}
+	if relay.config.Workers != want {
+		t.Fatalf("default workers = %d, want GOMAXPROCS %d", relay.config.Workers, want)
+	}
+}

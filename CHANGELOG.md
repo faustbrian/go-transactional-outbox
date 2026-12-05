@@ -13,6 +13,13 @@ publisher contracts are public compatibility surfaces.
 - List every relay transition explicitly in the relay switch for the Golib
   lint floor. Relay behavior is unchanged.
 
+### Fixed
+
+- The relay's default worker count is now `runtime.GOMAXPROCS(0)` instead of
+  `runtime.NumCPU()`. It follows a container's CPU limit, so a pod limited to
+  two CPUs on a large node no longer starts a publication worker for every CPU
+  on the node.
+
 ## 2.1.1 - 2026-11-26
 
 ### Security

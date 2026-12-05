@@ -120,7 +120,7 @@ summarizes ownership and side effects that are easy to misuse.
 
 Relay configuration has absolute ceilings of 1,000 records per batch, 256
 workers, 10,000 attempts, and a 24-hour lease. Normal defaults remain 100
-records, `runtime.NumCPU()` workers, 10 attempts, and a 30-second lease.
+records, `runtime.GOMAXPROCS(0)` workers, 10 attempts, and a 30-second lease.
 
 ## Observability
 
