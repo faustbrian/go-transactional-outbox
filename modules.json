@@ -128,7 +128,7 @@
           "release": "in-progress"
         }
       },
-      "version": "2.1.1",
+      "version": "2.1.2",
       "tag_prefix": "v",
       "owned_dependencies": [],
       "reverse_owned_dependencies": [],
