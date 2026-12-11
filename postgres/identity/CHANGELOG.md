@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Restore native phone password-reset lifecycle persistence. Keep its original
+  operation and separate credential, user and authority versions without
+  changing the existing email reset format or migrations.
+
 - Persist paired invitation/membership and OAuth grant/consent lifecycle events
   through the original protected transaction. Preserve both event indices and
   immutable replay bindings alongside the existing passkey/account/session

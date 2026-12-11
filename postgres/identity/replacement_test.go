@@ -117,3 +117,50 @@ func TestResetContributorRequiresNativeWork(t *testing.T) {
 		}
 	}
 }
+
+func TestPhoneResetEnvelopePreservesOriginalOperationAndIndependentSuccessors(t *testing.T) {
+	r, receipt := replacementFixture()
+	r.OperationID, r.EventType = "identity.phone.password-reset-complete", "password.reset.v1"
+	r.BeforeVersion, r.AfterVersion = 11, 12
+	receipt.BeforeCredentialVersion, receipt.Credential.Version = 11, 12
+	receipt.BeforeUserVersion, receipt.AfterUserVersion = 21, 22
+	receipt.BeforeAuthorityVersion, receipt.AfterAuthorityVersion = 31, 32
+
+	envelope, err := resetEnvelope(r, receipt)
+	if err != nil {
+		t.Fatal("phone reset lifecycle is disconnected", err)
+	}
+	var payload struct {
+		Profile         string          `json:"profile"`
+		Lifecycle       json.RawMessage `json:"lifecycle"`
+		BeforeUser      string          `json:"before_user_version"`
+		AfterUser       string          `json:"after_user_version"`
+		BeforeAuthority string          `json:"before_authority_version"`
+		AfterAuthority  string          `json:"after_authority_version"`
+	}
+	if err := json.Unmarshal(envelope.Payload, &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload.Profile != "identity-credential-replacement-v1" || payload.BeforeUser != "21" || payload.AfterUser != "22" || payload.BeforeAuthority != "31" || payload.AfterAuthority != "32" {
+		t.Fatal("independent phone reset successors lost")
+	}
+	var lifecycle struct {
+		OperationID   string `json:"operation_id"`
+		EventType     string `json:"event_type"`
+		BeforeVersion string `json:"before_version"`
+		AfterVersion  string `json:"after_version"`
+	}
+	if err := json.Unmarshal(payload.Lifecycle, &lifecycle); err != nil {
+		t.Fatal(err)
+	}
+	if lifecycle.OperationID != "identity.phone.password-reset-complete" || lifecycle.EventType != "password.reset.v1" || lifecycle.BeforeVersion != "11" || lifecycle.AfterVersion != "12" {
+		t.Fatal("original phone reset operation or credential successors changed")
+	}
+	original, err := lifecycleEnvelope(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(payload.Lifecycle) != string(original.Payload) || envelope.ID != original.ID || envelope.OrderingKey != original.OrderingKey || envelope.Topic != original.Topic || envelope.IdempotencyKey != original.IdempotencyKey {
+		t.Fatal("original phone reset lifecycle binding changed")
+	}
+}
