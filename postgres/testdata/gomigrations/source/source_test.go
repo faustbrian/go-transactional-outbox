@@ -5,13 +5,12 @@ import (
 	"strings"
 	"testing"
 
-	migrations "github.com/faustbrian/go-migrations/v3"
+	migrations "github.com/faustbrian/go-migrations/v4"
 	outboxpostgres "github.com/faustbrian/go-transactional-outbox/v2/postgres"
-	"github.com/faustbrian/go-transactional-outbox/v2/postgres/testdata/gomigrations/filesystem"
 )
 
 func TestGoMigrationsLoadsOutboxSource(t *testing.T) {
-	source, err := migrations.NewFSSource(filesystem.FS{Files: outboxpostgres.Migrations()}, ".")
+	source, err := migrations.NewEmbedSource(outboxpostgres.Migrations(), ".")
 	if err != nil {
 		t.Fatalf("create migration source: %v", err)
 	}

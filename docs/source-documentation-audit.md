@@ -29,7 +29,6 @@ no full-prose snapshot generation applies.
 - `adapters/rabbitstream`: `allocation_admission_test.go`, `benchmark_test.go`, `example_test.go`, `integration_test.go`, `migration_test.go`, `publisher.go`, `publisher_fuzz_test.go`, `publisher_test.go`, `successor_contract_test.go`, `version_admission_termination_test.go`.
 - `.`: `envelope.go`, `envelope_fuzz_test.go`, `envelope_internal_test.go`, `envelope_test.go`, `examples_test.go`, `observability.go`, `observability_test.go`.
 - `postgres`: `atomicity_integration_test.go`, `benchmark_integration_test.go`, `hardening_integration_test.go`, `lease_expiry_integration_test.go`, `migration_integration_test.go`, `migrations.go`, `migrations_test.go`, `mutation_boundaries_internal_test.go`, `store.go`, `store_test.go`, `writer.go`, `writer_fuzz_test.go`, `writer_test.go`.
-- `postgres/testdata/gomigrations/filesystem`: `filesystem.go`.
 - `postgres/testdata/gomigrations/runner`: `gomigrations_test.go`.
 - `postgres/testdata/gomigrations/source`: `source_test.go`.
 - `relay`: `main_test.go`, `relay.go`, `relay_fuzz_test.go`, `relay_internal_test.go`, `relay_test.go`.
@@ -80,9 +79,9 @@ no full-prose snapshot generation applies.
   traceparent, not tracestate/baggage; copied preexisting metadata remains intact.
   Injection is not byte-bounded; constructor/instrument errors can wrap causes.
   SDK flush/export/shutdown and custom provider safety remain caller-owned.
-- Migration fixture FS only adapts trusted embedded SQL; it checks byte/entry
-  limits after fs reads and polls cancellation before/after, not during borrowed
-  filesystem calls. External migrations composition uses a disposable workspace
+- Migration fixtures read the embedded SQL through go-migrations'
+  `NewEmbedSource`, which bounds entries and file sizes and checks
+  cancellation between, not during, filesystem calls. External migrations composition uses a disposable workspace
   and optional live PostgreSQL; those fixture packages are parser-audited, not
   catalog production packages. SQL/embedded inputs remain byte-exact.
 
