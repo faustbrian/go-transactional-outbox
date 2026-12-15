@@ -8,10 +8,9 @@ import (
 	"testing"
 	"time"
 
-	migrations "github.com/faustbrian/go-migrations/v3"
-	migrationpostgres "github.com/faustbrian/go-migrations/v3/postgres"
+	migrations "github.com/faustbrian/go-migrations/v4"
+	migrationpostgres "github.com/faustbrian/go-migrations/v4/postgres"
 	outboxpostgres "github.com/faustbrian/go-transactional-outbox/v2/postgres"
-	"github.com/faustbrian/go-transactional-outbox/v2/postgres/testdata/gomigrations/filesystem"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 )
@@ -52,7 +51,7 @@ func TestGoMigrationsConcurrentCleanInstall(t *testing.T) {
 		t.Fatalf("ping PostgreSQL: %v", err)
 	}
 
-	source, err := migrations.NewFSSource(filesystem.FS{Files: outboxpostgres.Migrations()}, ".")
+	source, err := migrations.NewEmbedSource(outboxpostgres.Migrations(), ".")
 	if err != nil {
 		t.Fatalf("create migration source: %v", err)
 	}
