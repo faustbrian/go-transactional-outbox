@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Persist verified-phone and distinct account-creation lifecycle events through
+  the original signup transaction. Require native staging before either write
+  and preserve immutable command/index/digest bindings; no migration is added.
+
 - Restore native phone password-reset lifecycle persistence. Keep its original
   operation and separate credential, user and authority versions without
   changing the existing email reset format or migrations.
