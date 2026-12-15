@@ -58,12 +58,8 @@ github.com/faustbrian/go-correlation v1.1.2/go.mod h1:rzJzNfqfY8DEBD8/qCEGSu9mtC
 github.com/faustbrian/go-identifier v1.0.0 h1:5lXZbS2wK4NelWv4ekRocwOwjkWt1ch/nh7TScxsFO4=
 github.com/faustbrian/go-identifier/v2 v2.0.0 h1:of6lfuAlyWzW0nDWW3gdzHu65nSZ79LYZwgrIb5E1GM=
 github.com/faustbrian/go-identifier/v2 v2.0.0/go.mod h1:dfno42Fhe7wvGOXKwBNWO4Y0hSHi5a98RbmeB98ASVw=
-github.com/faustbrian/go-identity v0.0.0-20261214023359-1d65bd58147e h1:qtVwS2Cyp/81LQqhDvh4I+TboiXULgmMPcGwAHD+3ck=
-github.com/faustbrian/go-identity v0.0.0-20261214023359-1d65bd58147e/go.mod h1:rQVYCYlE7Yqc2aXGqHaOyVUsKECbBZOZVNJqEM4AmH4=
 github.com/faustbrian/go-identity v0.0.0-20261214031402-db6f68983222 h1:RLLOnG6CKeATwF++N0phTA21+y18xIcKMZWJLnSShTU=
 github.com/faustbrian/go-identity v0.0.0-20261214031402-db6f68983222/go.mod h1:rQVYCYlE7Yqc2aXGqHaOyVUsKECbBZOZVNJqEM4AmH4=
-github.com/faustbrian/go-identity/postgres v0.0.0-20261214023359-1d65bd58147e h1:LsgOKsI0eCDuUd1oHRAAmGxv93BVohZOYXYP1U8ZACg=
-github.com/faustbrian/go-identity/postgres v0.0.0-20261214023359-1d65bd58147e/go.mod h1:Y8oIZ3QeAlovpDgukJPBWlNKbHkCne+DSX4fXODVdwU=
 github.com/faustbrian/go-identity/postgres v0.0.0-20261215111710-b8c4c13e1739 h1:IDCYlQGN4FiGRya1E93j9wJDk8m04t9cO3Ur1wst0BU=
 github.com/faustbrian/go-identity/postgres v0.0.0-20261215111710-b8c4c13e1739/go.mod h1:9KrArKg0dmqNNMz6/K685NNx2qJ7zR6KDIZFEnTWtjI=
 github.com/faustbrian/go-jsonrpc v1.1.1 h1:vxUzoj5o2CvlXtQDRKbyb8aP9FXvE+j937jEWMARORc=
