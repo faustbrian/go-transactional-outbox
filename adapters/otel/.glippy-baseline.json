@@ -2,6 +2,13 @@
   "schema_version": 2,
   "entries": [
     {
+      "rule_id": "lifecycle/no-process-control",
+      "path": "telemetry.go",
+      "message_key": "noprocesscontrol",
+      "source_fingerprint": "26e199e5accfdfe2b3f6220121e3b1bedda7fbb0ca4ad1e5a5199bbfdf119592",
+      "count": 1
+    },
+    {
       "rule_id": "span-not-ended",
       "path": "telemetry_test.go",
       "message_key": "span-not-ended",
