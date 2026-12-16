@@ -1,0 +1,12 @@
+{
+  "schema_version": 2,
+  "entries": [
+    {
+      "rule_id": "span-not-ended",
+      "path": "telemetry_test.go",
+      "message_key": "span-not-ended",
+      "source_fingerprint": "18ccda85d4fbe229a385d4f423d76ab29745bdb5e56d7a6f6aa404bf5c0e7dab",
+      "count": 1
+    }
+  ]
+}
