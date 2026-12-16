@@ -734,7 +734,7 @@
       "purpose": "Persist identity lifecycle envelopes and immutable replay bindings through the identity Coordinator's borrowed Work.",
       "lifecycle": "experimental",
       "kind": "adapter",
-      "releasable": true,
+      "releasable": false,
       "family": "persistence-and-durability",
       "family_label": "Persistence And Durability",
       "family_description": "Durable state, delivery, coordination, recovery, and operational lifecycle.",
@@ -809,7 +809,7 @@
           "release": "not-started"
         }
       },
-      "version": "0.0.0",
+      "version": "unreleased",
       "tag_prefix": "postgres/identity/v",
       "owned_dependencies": [
         "github.com/faustbrian/go-audit",
