@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "entries": [
+    {
+      "rule_id": "callee-drops-context",
+      "path": "postgres/store.go",
+      "message_key": "callee-drops-context",
+      "source_fingerprint": "04ddc6b3a1fcc4bf059ae3a8a53e7677f5d68f6b4f1cecaea7dbaeaa39837906",
+      "count": 1
+    },
+    {
+      "rule_id": "callee-drops-context",
+      "path": "postgres/store.go",
+      "message_key": "callee-drops-context",
+      "source_fingerprint": "6e678b6dfda06d0aa753c07041bd46333464aca1580217420a57578991b0ee98",
+      "count": 1
+    }
+  ]
+}
