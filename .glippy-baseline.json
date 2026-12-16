@@ -14,6 +14,20 @@
       "message_key": "callee-drops-context",
       "source_fingerprint": "6e678b6dfda06d0aa753c07041bd46333464aca1580217420a57578991b0ee98",
       "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "postgres/store.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "9d456bff39236f27fff440e932ad0c83252efe5cc8738a271533c38d2a46136b",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "relay/relay.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "2b70f63e80e570a102051913420bb4eabb87ce3acf7d284ad5ac0f66cf35edc9",
+      "count": 1
     }
   ]
 }
