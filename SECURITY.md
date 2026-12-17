@@ -13,7 +13,8 @@ exception: their last releases receive security fixes only through the
 major versions are independent; publishing root v2 does not end adapter v1
 support while v1 is still an adapter's latest published major.
 
-Reports are acknowledged, triaged, and coordinated privately.
+Maintainers assess severity, coordinate a fix and publish a GitHub security
+advisory for confirmed vulnerabilities.
 Advisories identify exact affected and fixed module versions and safe upgrade
 guidance. Fixes are scoped to affected modules, not unrelated package releases.
 
