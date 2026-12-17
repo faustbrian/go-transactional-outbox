@@ -8,8 +8,7 @@
 This model covers the root outbox, PostgreSQL writer and store, relay, and
 the six optional adapter modules. It describes the corrected public v2
 contracts; it does not retroactively certify v1. See the
-[published-version guidance](../SECURITY.md#published-findings) and the
-[shared security model](https://github.com/faustbrian/go-library-tools/tree/main/docs/ecosystem/security).
+[published-version guidance](../SECURITY.md#published-findings).
 
 Assets are durable application changes, envelopes, ordering and idempotency
 keys, lease ownership, replay audit records, database and broker credentials,

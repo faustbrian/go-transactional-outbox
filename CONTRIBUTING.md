@@ -3,8 +3,10 @@
 ## Before Editing
 
 1. Read [`AGENTS.md`](AGENTS.md) and the affected module's current docs.
-2. Run `make inventory` and the narrow baseline gate for the module.
-3. Identify owned dependencies and reverse dependants in `modules.json`.
+2. Run the focused tests for the affected module.
+3. Identify dependants among this repository's modules (`.`, `adapters/kafka`,
+   `adapters/otel`, `adapters/queue`, `adapters/rabbitstream`,
+   `postgres/identity`).
 4. Preserve unrelated work and generated/corpus provenance.
 
 ## Changes
@@ -50,75 +52,62 @@ boundary changes, using a disposable cache for each bounded session:
 
 The deterministic command executes fuzz seeds/corpus, not active fuzzing.
 It excludes intentional nested modules and the `integration` tag; it is not
-database or broker qualification. Install the public v2.4.0 binary archive for
-your platform from
-[go-library-tools releases](https://github.com/faustbrian/go-library-tools/releases/tag/v2.4.0),
-checking `checksums.txt` against `.golib.yaml` and the archive against that
-checksum set. Put the extracted `golib` binary on `PATH`, or select it through
-`GOLIB`; do not build Tools from source. CI verifies this same public release
-while checking out its pinned reusable workflow source.
+database or broker qualification.
+
+`scripts/check.sh` runs the same checks as CI: `go vet`, `go test -race`, the
+glippy lint configured in `.glippy.toml`, govulncheck and gosec, for every
+module. Tool versions are pinned in `tools/go.mod`, so the Go toolchain is the
+only prerequisite. Run one step with `scripts/check.sh test` (or `vet`, `lint`,
+`vuln`, `gosec`). `API_BASE=<commit> scripts/check.sh api` fails on
+incompatible API changes since that commit; CI runs it against the pull
+request's base. CI also runs `scripts/check-docs.sh --local`, which keeps the
+required documentation present and refuses false exactly-once claims, and a
+short fuzz smoke for each registered fuzz target.
+
+CI runs each module's `integration` tests on their own module pins. They need
+Docker: PostgreSQL and Kafka tests start ephemeral Testcontainers instances,
+and `tools/testenv` starts the PostgreSQL, Redis, Valkey and RabbitMQ Streams
+services the modules declare, runs the tests with their connection settings
+and removes them again. For example:
 
 ```bash
-make inventory
-make check
-make ci
-make specification-check
-golib mutation --module . --package ./relay
+cd tools && GOWORK=off go run ./testenv -services=redis,valkey -- \
+  bash -c 'cd ../adapters/queue && GOWORK=off go test -tags=integration -count=1 -timeout=20m ./...'
 ```
 
-Run adjacent commands in one disposable-cache session as shown above.
-`make check` and `make ci` select the bounded contract and the owned cheap
-documentation policy. `scripts/check-docs.sh --local` preserves required-file
-presence and false exactly-once claim refusal; only Go package/doc enumeration
-is deferred to the unchanged no-argument full mode. The credential-free,
-two-minute Documentation policy CI job and shared CI must both succeed for
-Required. Shared safety checks retain unsafe/cgo/go:linkname refusal.
-The relay race runs once with a two-minute timeout and proves lease-renewal
-failure cancels publication without committing a delivery/retry/dead/release
-transition, while cancellation releases the owned claim. These fake-store
-assertions do not qualify live SQL locking or broker acknowledgements.
-Base-free checks run seeds/corpus; changed-source CI selects causal active
-fuzz smoke. Optional mutation selects one production package, one worker and
-a twenty-minute limit. All-module checks preserve PostgreSQL, RabbitMQ Stream,
-Redis and Valkey services and integration tags, including owned Kafka fixtures;
-they are not Docker- or service-free. Focused modules use, for example,
-`golib check --local --module adapters/otel` from this repository root.
+The root module and `postgres/identity` use `-services=postgresql`,
+`adapters/rabbitstream` uses `-services=rabbitstream-standalone`, and
+`adapters/kafka` runs without `tools/testenv`. None of them uses an existing
+application or production database.
 
-Select full qualification and release rehearsal explicitly:
+The relay race in the normal tests proves lease-renewal failure cancels
+publication without committing a delivery/retry/dead/release transition, while
+cancellation releases the owned claim. These fake-store assertions do not
+qualify live SQL locking or broker acknowledgements.
+
+glippy accepts the existing findings recorded in each module's
+`.glippy-baseline.json`; new findings fail. Fix a finding, or suppress it
+inline with `//glippy:ignore <rule> <reason>`. Secret scanning runs gitleaks
+with `.gitleaks.toml`; reviewed false positives go in `.gitleaksignore` as
+exact finding fingerprints.
+
+Select the explicit full checks when their risk applies:
 
 ```bash
-make check-full
 ./scripts/check-docs.sh
-make specification-check-online
 make recovery POSTGRES_VERSION=18
 make migration-integration POSTGRES_VERSION=18
-golib api check
-golib release dry-run --module .
 ```
 
-Full checks retain all 11 declared fuzz targets at 100x each with their original
-two- or five-minute caps, seven 100ms/20m benchmark operations, mutation imports,
-API baselines and all original module gates. Recovery uses owned ephemeral
-fixtures; migration interoperability is an explicit source-composition check
-using `GO_MIGRATIONS_DIR` (default `../go-migrations`), not an ordinary standalone
-prerequisite. Independently released adapters select their own module path for
-rehearsal. The scheduled carrier uses the shared bounded route, not an automatic
-full or PostgreSQL-major/broker matrix. Offline specification checking is
-ordinary; online authority/errata checks are explicit. Report unavailable or
-failing commands; bounded checks alone do not establish release qualification.
+Recovery uses owned ephemeral fixtures; migration interoperability is an
+explicit source-composition check using `GO_MIGRATIONS_DIR` (default
+`../go-migrations`), not an ordinary standalone prerequisite. Report
+unavailable or failing commands.
 
 ## Adding A Module
 
 Follow [repository structure policy](AGENTS.md#repository-structure). New modules
-require an explicit purpose, ownership boundary, dependency review, package
-catalog entry, full quality gates, documentation, changelog, license, security
-policy, compatibility plan, and release dry-run.
+require an explicit purpose, ownership boundary, dependency review, full
+quality gates, documentation, changelog, license, security policy and
+compatibility plan.
 
-## Source Documentation
-
-Install the checksum-pinned public verifier declared in `.golib.yaml`.
-`make source-docs-check` validates objective Go comment, marker, link and
-generated-producer structure; `make check`, `make check-full` and `make ci`
-require it before their existing checks. Shared CI runs the same strict
-contract and includes its result in Required. This is structural enforcement,
-not a substitute for source-truth review or behavioral verification.

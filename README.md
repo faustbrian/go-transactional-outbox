@@ -113,22 +113,20 @@ and [architecture and crash matrix](docs/architecture.md).
 
 ## Development gates
 
-Use Go 1.27.2 and the verified public Tools v2.1.1 binary; module minima remain
-Go 1.27.0. See [contributing](CONTRIBUTING.md#verification) for installation,
-standalone tests, seed versus active fuzzing and optional focused mutation.
+Use Go 1.27.2; module minima remain Go 1.27.0. See
+[contributing](CONTRIBUTING.md#verification) for standalone tests, integration
+tests and seed versus active fuzzing.
 
 ```sh
-make check
-make check-full
+scripts/check.sh
 make recovery POSTGRES_VERSION=18
 make migration-integration POSTGRES_VERSION=18
 ```
 
-`make check` selects bounded checks and the cheap documentation policy;
-`make check-full` selects the original full campaign. Selected relay assertions
-use fake stores, not live SQL/broker proof. All-module integration retains
-database/broker services and tags. PostgreSQL tests use ephemeral Testcontainers
-instances. They do
+`scripts/check.sh` runs the same checks as CI. Selected relay assertions use
+fake stores, not live SQL/broker proof. CI runs every module's integration
+tests with their database and broker services. PostgreSQL tests use ephemeral
+Testcontainers instances. They do
 not use an existing application or production database. The migration gate
 uses `GO_MIGRATIONS_DIR` when the sibling checkout is not at
 `../go-migrations`; this is explicit source-composition qualification, not an
@@ -147,7 +145,3 @@ Contribution, conduct, support, and vulnerability-reporting policies are in
 
 Use the [documentation index](docs/README.md) for package-owned guides,
 operational contracts, examples, and maintainer references.
-
-Shared construction, ownership, lifecycle, and composition expectations are in
-the versioned [Golib ecosystem index](https://github.com/faustbrian/go-library-tools/blob/v1.8.4/docs/ecosystem/README.md)
-and its [Persistence and durability family](https://github.com/faustbrian/go-library-tools/blob/v1.8.4/docs/ecosystem/design-language.md#package-families-and-selection).

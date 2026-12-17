@@ -159,12 +159,11 @@ returns its exact result; defensive containment also handles provider panics.
 From the repository root, run:
 
 ```sh
-golib check --local --module adapters/otel
+scripts/check.sh
 ```
 
-Select `golib check --module adapters/otel` for the full module contract,
-which includes tests, race detection, exact statement coverage,
-fuzzing, mutation, security, API, documentation, and benchmark gates.
+It runs vet, race-enabled tests, lint, vulnerability and security scans for
+every module, including this one.
 
 ## Documentation
 

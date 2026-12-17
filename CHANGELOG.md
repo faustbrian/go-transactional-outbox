@@ -6,6 +6,19 @@ format follows Keep a Changelog, and releases follow Semantic Versioning.
 Schema, envelope encoding, delivery semantics, exported errors, metrics, and
 publisher contracts are public compatibility surfaces.
 
+## Unreleased
+
+### Changed
+
+- Run CI with this repository's own `scripts/check.sh` and standard tools
+  pinned in `tools/go.mod`: `go vet`, race-enabled tests, glippy, govulncheck,
+  gosec, gitleaks and apidiff. Every module's integration tests run with the
+  same PostgreSQL, Redis, Valkey and RabbitMQ Streams services as before,
+  started by the repository's own `tools/testenv`. The repository no longer
+  depends on go-library-tools; `.golib.yaml`, `modules.json`,
+  `packages.json`, the golib Make targets, the cspell setup, the API text
+  baselines and the `.verification` evidence are removed.
+
 ## 2.1.2 - 2026-12-05
 
 ### Changed
