@@ -3,61 +3,191 @@ name: CI
 on:
   pull_request:
   push:
-    # Rulesets do not accept workflow_dispatch checks. This pre-main carrier
-    # runs the identical required gates before an ordinary protected-main push.
-    branches: [main, chore/identity-passkey-signup-ci]
+    branches: [main]
   schedule:
-    - cron: '17 3 * * *'
+    - cron: '17 3 * * 1'
   workflow_dispatch:
-    inputs:
-      release_dry_run:
-        description: Run the stable release rehearsal for selected releasable modules
-        required: false
-        default: false
-        type: boolean
-      release_module:
-        description: Rehearse one module directory; blank selects every releasable module
-        required: false
-        default: ''
-        type: string
 
 permissions:
   contents: read
-  security-events: write
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  ci:
-    uses: faustbrian/go-library-tools/.github/workflows/library-ci.yml@2e4cbadf9ff46cd170548f9374eeecb19b898749 # v2.13.0
-    with:
-      tooling_sha: 2e4cbadf9ff46cd170548f9374eeecb19b898749
-      source_bootstrap: false
-      source_documentation: check
-      public_dependencies: true
-      release_dry_run: ${{ inputs.release_dry_run || false }}
-      release_module: ${{ inputs.release_module || '' }}
-
-  docs-policy:
-    name: Documentation policy
-    permissions:
-      contents: read
+  check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 2
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Preserve documentation and publication guarantees
-        run: ./scripts/check-docs.sh --local
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: .go-version
+      - run: scripts/check.sh
+      - name: Documentation check
+        run: scripts/check-docs.sh --local
+      - name: Fuzz smoke
+        run: |
+          go test -run='^$' -fuzz='^FuzzEnvelopeBuilder$' -fuzztime=100x -timeout=2m .
+          go test -run='^$' -fuzz='^FuzzWriterIdentifiers$' -fuzztime=100x -timeout=5m ./postgres
+          go test -run='^$' -fuzz='^FuzzRelayOptions$' -fuzztime=100x -timeout=2m ./relay
+          go test -run='^$' -fuzz='^FuzzPublisherFailures$' -fuzztime=100x -timeout=2m ./relay
+          (cd adapters/kafka && go test -run='^$' -fuzz='^FuzzPublisherEnvelopeMapping$' -fuzztime=100x -timeout=5m .)
+          (cd adapters/rabbitstream && go test -run='^$' -fuzz='^FuzzPublisherEnvelopeOwnershipAndFailureClassification$' -fuzztime=100x -timeout=2m .)
+          (cd adapters/otel && go test -run='^$' -fuzz='^FuzzTelemetryLifecycle$' -fuzztime=100x -timeout=2m .)
+          (cd adapters/otel && go test -run='^$' -fuzz='^FuzzWrappedPublicationIsolation$' -fuzztime=100x -timeout=2m .)
+          (cd adapters/queue && go test -run='^$' -fuzz='^FuzzPublisherEnvelope$' -fuzztime=100x -timeout=2m .)
 
+  # Integration tests start throwaway Docker services through tools/testenv,
+  # which removes them afterwards. Each module runs on its own, against the
+  # versions pinned in its go.mod. Run one locally the same way, for example:
+  #   (cd tools && GOWORK=off go build -o /tmp/testenv ./testenv)
+  #   (cd <module> && GOWORK=off /tmp/testenv <testenv flags> -- go test -tags=integration ./...)
+  integration:
+    name: integration (${{ matrix.module }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - module: .
+            testenv: '-services=postgresql'
+          - module: adapters/kafka
+            testenv: ''
+          - module: adapters/queue
+            testenv: '-services=redis,valkey'
+          - module: adapters/rabbitstream
+            testenv: '-services=rabbitstream-standalone'
+          - module: postgres/identity
+            testenv: '-services=postgresql'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: .go-version
+      - name: Build testenv
+        run: cd tools && GOWORK=off go build -o "$RUNNER_TEMP/testenv" ./testenv
+      - name: go test -tags=integration
+        working-directory: ${{ matrix.module }}
+        env:
+          GOWORK: 'off'
+          TESTENV: ${{ matrix.testenv }}
+        run: |
+          command=(go test -tags=integration -count=1 -timeout=20m ./...)
+          if [[ -z "$TESTENV" ]]; then
+            "${command[@]}"
+          else
+            read -r -a flags <<<"$TESTENV"
+            "$RUNNER_TEMP/testenv" "${flags[@]}" -- "${command[@]}"
+          fi
+
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: .go-version
+      - name: gitleaks
+        env:
+          GOWORK: 'off'
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}
+        run: |
+          # Scan only the new commits when the base is known and reachable;
+          # otherwise scan the full history.
+          range=()
+          if [[ -n "$BASE" && "$BASE" != 0000000000000000000000000000000000000000 ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            range=(--log-opts="$BASE..HEAD")
+          fi
+          go tool -modfile=tools/go.mod gitleaks git --config=.gitleaks.toml --redact --no-banner "${range[@]}" .
+
+  api:
+    # A pull request whose title marks a breaking change (for example
+    # "feat!: ...") skips the comparison, for a planned major version. The
+    # title is read when CI runs, so set it before pushing; editing it later
+    # takes effect on the next push.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: .go-version
+      - env:
+          API_BASE: ${{ github.event.pull_request.base.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if [[ "$TITLE" =~ ^[a-z]+(\([^\)]*\))?!: ]]; then
+            echo "breaking change declared in the title; skipping the API comparison"
+            exit 0
+          fi
+          scripts/check.sh api
+
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
+        with:
+          fail-on-severity: low
+          license-check: true
+          vulnerability-check: true
+
+  codeql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: .go-version
+      - uses: github/codeql-action/init@2892aa5e19bbd11bc0cff5427e3b750a04d9e3c2 # v4
+        with:
+          languages: go
+          build-mode: manual
+          queries: security-extended,security-and-quality
+      - run: scripts/check.sh build
+      - uses: github/codeql-action/analyze@2892aa5e19bbd11bc0cff5427e3b750a04d9e3c2 # v4
+
+  # The branch ruleset requires this one check, so jobs can change without
+  # touching the ruleset. Skipped jobs (api and dependency-review outside pull
+  # requests) count as passing.
   required:
     name: Required
     if: always()
-    needs: [ci, docs-policy]
+    needs: [check, integration, secrets, api, dependency-review, codeql]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Require shared workflow
-        env:
-          CI_RESULT: ${{ needs.ci.result }}
-          DOCS_RESULT: ${{ needs.docs-policy.result }}
-        run: test "${CI_RESULT}" = success && test "${DOCS_RESULT}" = success
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            if [[ "$result" != success && "$result" != skipped ]]; then
+              echo "a required job finished as $result" >&2
+              exit 1
+            fi
+          done

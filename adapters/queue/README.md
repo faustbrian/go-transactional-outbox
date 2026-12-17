@@ -52,7 +52,3 @@ This module follows Semantic Versioning. Report vulnerabilities through the
 ## License
 
 MIT. See [LICENSE](LICENSE).
-
-Shared adapter, ownership, and lifecycle expectations are in the versioned
-[Golib ecosystem index](https://github.com/faustbrian/go-library-tools/blob/v1.8.4/docs/ecosystem/README.md)
-and its [Persistence and durability family](https://github.com/faustbrian/go-library-tools/blob/v1.8.4/docs/ecosystem/design-language.md#package-families-and-selection).

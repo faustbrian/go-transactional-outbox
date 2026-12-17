@@ -222,8 +222,8 @@ producer uses idempotent production with all in-sync replicas required; the
 integration test exercises those same durability semantics. Its explicit
 duplicate remains observable because producer idempotence cannot join the
 separate outbox database transition.
-Repository gates additionally enforce security, API compatibility, lint,
-static analysis, SBOM/licenses, and exactly 100% viable mutant kills.
+Repository CI additionally runs security scans, API compatibility, lint and
+static analysis.
 
 `BenchmarkPublisherMappingOnly` uses an in-memory client and therefore measures
 only envelope validation, deterministic mapping, copying, and client-call
