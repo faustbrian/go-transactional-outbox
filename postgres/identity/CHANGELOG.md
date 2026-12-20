@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Persist exact HIBP configuration-change events through original Work and the
+  existing canonical writer, preserving causal identity, closed scope and
+  retained uniqueness without a legacy fallback or provider payload.
+
 - Persist exact canonical HIBP cache-reset events through existing Work, binding
   actual predecessor and opaque configuration scope without legacy fallback.
   Preserve current creation/site/configuration and dedicated risk writers,

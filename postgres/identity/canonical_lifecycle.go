@@ -60,6 +60,11 @@ func canonicalLifecycleEnvelope(r kernel.StagedLifecycle) (outbox.Envelope, erro
 			r.BeforeVersion != s.CacheReset.BeforeVersion || r.SubjectType != "hibp_configuration" || r.UserID != "" {
 			return outbox.Envelope{}, invalid()
 		}
+	case identity.LifecycleHIBPConfigurationChangedV1:
+		if r.OperationID != identity.HIBPConfigurationChangeOperation().OperationID ||
+			r.BeforeVersion != s.HIBPConfigurationChanged.BeforeVersion || r.SubjectType != "hibp_configuration" || r.UserID != "" {
+			return outbox.Envelope{}, invalid()
+		}
 	case identity.LifecycleRiskEpochPublishedV1:
 		// Risk publication is admitted only by the dedicated borrowed transaction.
 		return outbox.Envelope{}, invalid()
