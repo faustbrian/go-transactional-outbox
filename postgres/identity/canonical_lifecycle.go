@@ -18,17 +18,37 @@ func (*Contributor) CanonicalLifecycleSchema() identity.LifecycleEventSchemaV1 {
 
 var _ kernel.CanonicalCreationLifecycleContributor = (*Contributor)(nil)
 
-// Select the one canonical creation arm staged by the native owner, not caller
+// CanonicalCaptchaSiteLifecycleSchema declares the additional opt-in site arm
+// of the same lifecycle phase. It does not replace canonical creation.
+func (*Contributor) CanonicalCaptchaSiteLifecycleSchema() identity.LifecycleEventSchemaV1 {
+	return identity.LifecycleCaptchaSiteDisabledV1
+}
+
+var _ kernel.CanonicalCaptchaSiteLifecycleContributor = (*Contributor)(nil)
+
+// Select an exact canonical arm staged by the native owner, not caller
 // metadata or a second emitter. Transport effect identity and original
 // command/index/digest evidence remain the existing outbox owner's authority.
 func canonicalLifecycleEnvelope(r kernel.StagedLifecycle) (outbox.Envelope, error) {
 	s := r.CanonicalEnvelope.Record()
-	if !r.CanonicalEnvelope.Valid() || s.Schema != identity.LifecycleIdentityCreatedV1 ||
-		r.EventType != string(s.Schema) || r.OperationID != "identity.user.create" || r.EventIndex != 0 ||
-		r.BeforeVersion != 0 || r.AfterVersion != s.AggregateVersion || r.SubjectType != "user" ||
-		r.SubjectID != string(s.AggregateID) || string(r.UserID) != string(s.AggregateID) ||
+	if !r.CanonicalEnvelope.Valid() || r.EventType != string(s.Schema) || r.EventIndex != 0 ||
+		r.AfterVersion != s.AggregateVersion || r.SubjectID != string(s.AggregateID) ||
 		r.TenantID != s.TenantID || r.CommandID != s.CommandID || r.OccurredAt.UnixMicro() != s.OccurredAtMicroseconds ||
 		r.CascadeID != "" || r.CascadeGeneration != 0 {
+		return outbox.Envelope{}, invalid()
+	}
+	switch s.Schema {
+	case identity.LifecycleIdentityCreatedV1:
+		if r.OperationID != "identity.user.create" || r.BeforeVersion != 0 ||
+			r.SubjectType != "user" || string(r.UserID) != string(s.AggregateID) {
+			return outbox.Envelope{}, invalid()
+		}
+	case identity.LifecycleCaptchaSiteDisabledV1:
+		if r.OperationID != identity.CaptchaSiteDisableOperation().OperationID ||
+			r.BeforeVersion != s.SiteDisabled.BeforeVersion || r.SubjectType != "captcha_site" || r.UserID != "" {
+			return outbox.Envelope{}, invalid()
+		}
+	default:
 		return outbox.Envelope{}, invalid()
 	}
 	payload, err := r.CanonicalEnvelope.MarshalBinary()

@@ -47,10 +47,19 @@ The existing retained binding gains a nullable unique canonical event ID so
 payload pruning cannot release event identity. No second store or emitter is
 introduced. Required write failures roll back creation and successful audit in
 the original Work. Legacy-only adapters fail opt-in native composition; default
-legacy creation and all other event profiles remain unchanged. The selected
+legacy creation and other legacy event profiles remain unchanged. The selected
 writer denies when the required unique index is absent, invalid or differently
 scoped. This is not a
 complete lifecycle/cascade/checkpoint consumer implementation.
+
+The same contributor additionally declares
+`CanonicalCaptchaSiteLifecycleSchema()` for the native selected
+`captcha.site_disabled.v1` arm. It requires the root typed `SiteDisabled`
+payload, the exact site-disable operation, a `captcha_site` aggregate with its
+original predecessor/successor, and no user alias. This arm uses the same
+canonical migration history and original Work, transport ID, canonical event
+ID, and retained uniqueness; it does not fall back to legacy JSON when the
+typed envelope is missing. It introduces no other lifecycle arms or migrations.
 
 `PersistCredentialReplacement(ctx, work)` additionally implements the kernel's
 native password-change lifecycle contract. It checks the staged original

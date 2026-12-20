@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Persist the opt-in typed canonical CAPTCHA site-disabled envelope through
+  the existing lifecycle contributor and original transaction. Preserve the
+  distinct transport/event IDs and retained uniqueness, reject missing typed
+  payloads without legacy fallback, and leave creation and migrations unchanged.
+
 - Persist the exact administrative password-set operation through the existing
   credential-successor envelope and original password-changed event authority.
   Self-change/reset payloads and migration bytes remain unchanged.
