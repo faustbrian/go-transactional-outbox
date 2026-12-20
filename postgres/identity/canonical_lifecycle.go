@@ -45,6 +45,9 @@ func canonicalLifecycleEnvelope(r kernel.StagedLifecycle) (outbox.Envelope, erro
 			r.BeforeVersion != s.SiteDisabled.BeforeVersion || r.SubjectType != "captcha_site" || r.UserID != "" {
 			return outbox.Envelope{}, invalid()
 		}
+	case identity.LifecycleRiskEpochPublishedV1:
+		// Risk publication is admitted only by the dedicated borrowed transaction.
+		return outbox.Envelope{}, invalid()
 	default:
 		return outbox.Envelope{}, invalid()
 	}

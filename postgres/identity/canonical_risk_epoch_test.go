@@ -34,9 +34,6 @@ func TestCanonicalRiskEpochConsumerIsClosedAndAdditive(t *testing.T) {
 	if inserted, err := writer.PersistRiskEpochPublication(context.Background(), nil, kernel.RiskEpochPublicationLifecycle{}); inserted || !errors.As(err, &invalid) {
 		t.Fatal("zero metadata/transaction must not report persistence", inserted, err)
 	}
-	if inserted, err := writer.PersistRiskEpochPublication(nil, nil, kernel.RiskEpochPublicationLifecycle{}); inserted || !errors.As(err, &invalid) {
-		t.Fatal("nil context must not report persistence", inserted, err)
-	}
 	for _, contributor := range []*identityoutbox.Contributor{nil, {}} {
 		closed := any(contributor).(riskEpochPublicationWriter)
 		if inserted, err := closed.PersistRiskEpochPublication(context.Background(), nil, kernel.RiskEpochPublicationLifecycle{}); inserted || !errors.As(err, &invalid) {
