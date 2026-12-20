@@ -36,6 +36,22 @@ Coordinator-only phase after complete successful audit/lifecycle staging.
 There is no public constructor for Work; do not invent a transaction proxy or
 invoke a contributor outside that owner.
 
+The same instance declares `CanonicalLifecycleSchema()` for the opt-in native
+`identity.created.v1` creation profile. Apply `CanonicalLifecycleMigrationSource`
+through the existing native go-migrations runner and adapter ledger before
+selecting `CreationUnitOfWorkConfig.CanonicalLifecycle`, and retain the distinct
+random event ID at trusted admission. This profile writes the root identity
+canonical CBOR envelope, not legacy JSON. The existing transport effect ID stays
+64-hex; the selected idempotency key is the 22-character canonical event ID.
+The existing retained binding gains a nullable unique canonical event ID so
+payload pruning cannot release event identity. No second store or emitter is
+introduced. Required write failures roll back creation and successful audit in
+the original Work. Legacy-only adapters fail opt-in native composition; default
+legacy creation and all other event profiles remain unchanged. The selected
+writer denies when the required unique index is absent, invalid or differently
+scoped. This is not a
+complete lifecycle/cascade/checkpoint consumer implementation.
+
 `PersistCredentialReplacement(ctx, work)` additionally implements the kernel's
 native password-change lifecycle contract. It checks the staged original
 credential, tenant/user and exact successors, then persists one envelope using
@@ -138,6 +154,24 @@ ledger/namespace**. Both sources start at version 1; do not merge them into
 one sequence. The additive adapter migration leaves populated generic outbox
 messages untouched and creates `public.identity_outbox_bindings` containing
 only effect ID, tenant, command bytes, event index and canonical SHA-256 digest.
+`Migrations()` remains that unchanged transactional legacy history. The explicit
+`CanonicalLifecycleMigrationSource` includes the same version 1 plus versions 2
+and 3 for both fresh and upgrade installs; there are no alternate checksums for
+the same version. Version 2 uses a two-second transaction-local lock timeout to
+add nullable metadata and a `NOT VALID` check, without scanning old rows while
+holding its metadata lock. New rows are checked immediately. Version 3 builds
+the retained partial unique index concurrently in the native no-transaction
+mode, outside the transactional bootstrap. It does not block ordinary writes
+during the table scan. Apply schema before enabling selected canonical code;
+default legacy code works before and after the suffix.
+
+A failed concurrent build can leave an invalid index and dirty native migration
+outcome. Use the existing migration owner's checksum-bound recovery procedure,
+inspect `pg_index.indisvalid`, and remove/rebuild that exact invalid index before
+resuming. Do not treat `IF NOT EXISTS` as recovery. This module starts no schema
+runner and performs no automatic recovery. Reverting code leaves additive
+metadata and retained uniqueness intact; destructive down migrations are
+unsupported because retained event identities must not become reusable.
 It creates no second payload store. It does not backfill generic messages.
 
 Each effect ID and tenant/command/index tuple is non-reassignable. Binding
