@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Persist the opt-in canonical identity-created CBOR envelope through the
+  existing lifecycle phase. Opt in to a fixed migration history with bounded
+  metadata DDL and a separate concurrent retained-uniqueness index. Reject
+  missing/invalid uniqueness before canonical writes. The legacy transactional
+  bootstrap, payloads and IDs are unchanged.
+
 - Persist verified-phone and distinct account-creation lifecycle events through
   the original signup transaction. Require native staging before either write
   and preserve immutable command/index/digest bindings; no migration is added.

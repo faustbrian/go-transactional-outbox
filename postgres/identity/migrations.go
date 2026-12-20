@@ -5,7 +5,7 @@ import (
 	"io/fs"
 )
 
-//go:embed migrations/*.sql
+//go:embed migrations/000001_identity_lifecycle.sql
 var files embed.FS
 
 // Migrations returns additive adapter migrations, rooted at filenames, for a

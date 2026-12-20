@@ -15,6 +15,9 @@ import (
 )
 
 func lifecycleEnvelope(r identitypostgres.StagedLifecycle) (outbox.Envelope, error) {
+	if r.CanonicalEnvelope.Valid() {
+		return canonicalLifecycleEnvelope(r)
+	}
 	generation := ""
 	if r.CascadeGeneration != 0 {
 		generation = strconv.FormatUint(r.CascadeGeneration, 10)
@@ -98,7 +101,19 @@ func (c *Contributor) persistEnvelope(ctx context.Context, exec execute, query q
 	}
 	digest := sha256.Sum256(envelope.CanonicalJSON())
 	bound := []any{r.ID, string(r.TenantID), id, int32(r.EventIndex), digest[:]}
-	inserted, err := query(ctx, claimSQL, bound...)
+	claim, binding := claimSQL, bindingSQL
+	if r.CanonicalEnvelope.Valid() {
+		ready, err := query(ctx, canonicalLifecycleIndexSQL)
+		if err != nil {
+			return failure(ctx, err)
+		}
+		if !ready {
+			return identity.UnavailableError{}
+		}
+		claim, binding = canonicalLifecycleClaimSQL, canonicalLifecycleBindingSQL
+		bound = append(bound, string(r.CanonicalEnvelope.Record().EventID))
+	}
+	inserted, err := query(ctx, claim, bound...)
 	if err != nil {
 		return failure(ctx, err)
 	}
@@ -113,7 +128,7 @@ func (c *Contributor) persistEnvelope(ctx context.Context, exec execute, query q
 		}
 		return nil
 	}
-	match, err := query(ctx, bindingSQL, bound...)
+	match, err := query(ctx, binding, bound...)
 	if err != nil {
 		return failure(ctx, err)
 	}
