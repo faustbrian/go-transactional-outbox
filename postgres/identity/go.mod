@@ -7,8 +7,8 @@ require (
 	github.com/faustbrian/go-audit/postgres v1.1.0
 	github.com/faustbrian/go-authorization/v3 v3.1.0
 	github.com/faustbrian/go-clock v1.2.1
-	github.com/faustbrian/go-identity v0.0.0-20261220091317-5ba082e7ef96
-	github.com/faustbrian/go-identity/postgres v0.0.0-20261220091532-14a3ea1cac37
+	github.com/faustbrian/go-identity v0.0.0-20261220093022-2dcd10a84892
+	github.com/faustbrian/go-identity/postgres v0.0.0-20261220093223-cc8abfc7103d
 	github.com/faustbrian/go-migrations/v3 v3.2.2
 	github.com/faustbrian/go-postgres v1.1.1-0.20260912090843-61261695bcc7
 	github.com/faustbrian/go-transactional-outbox/v2 v2.1.2

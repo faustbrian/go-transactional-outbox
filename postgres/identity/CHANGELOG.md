@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Persist the opt-in canonical CAPTCHA configuration-change envelope in the
+  original native Work. Bind its typed predecessor exactly, deny legacy
+  fallback, and preserve the site/risk/admin/creation arms and existing
+  retained uniqueness, SQL and migrations.
+
 - Add the dedicated canonical risk epoch-publication consumer on the native
   owner's borrowed transaction. Report actual insertion versus proven retained
   duplicate using the existing immutable binding and pruning authority; preserve

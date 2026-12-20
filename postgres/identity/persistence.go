@@ -15,7 +15,8 @@ import (
 )
 
 func lifecycleEnvelope(r identitypostgres.StagedLifecycle) (outbox.Envelope, error) {
-	if r.CanonicalEnvelope.Valid() || r.EventType == string(identity.LifecycleCaptchaSiteDisabledV1) {
+	if r.CanonicalEnvelope.Valid() || r.EventType == string(identity.LifecycleCaptchaSiteDisabledV1) ||
+		r.EventType == string(identity.LifecycleCaptchaConfigurationChangedV1) {
 		return canonicalLifecycleEnvelope(r)
 	}
 	generation := ""

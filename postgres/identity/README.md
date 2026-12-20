@@ -61,6 +61,16 @@ canonical migration history and original Work, transport ID, canonical event
 ID, and retained uniqueness; it does not fall back to legacy JSON when the
 typed envelope is missing. It introduces no other lifecycle arms or migrations.
 
+`CanonicalCaptchaConfigurationLifecycleSchema()` additionally selects the
+native `captcha.configuration_changed.v1` Work arm. It requires the exact
+site-configuration operation, `captcha_site` subject, empty UserID, and typed
+`ConfigurationChanged.BeforeVersion` equal to the staged original predecessor.
+Only the causal revision is published, never site keys, hostnames, secrets or
+tokens. Missing typed configuration payloads cannot downgrade to legacy JSON.
+The original Work, transport/event IDs, retained uniqueness, digest and pruning
+owner are unchanged; adopt the matching root/Kernel and native configuration
+contracts before selecting the arm. No additional storage history is needed.
+
 The dedicated `RiskEpochPublicationSchema()` capability and
 `PersistRiskEpochPublication(ctx, tx, publication)` support exactly
 `risk_valkey.epoch_published.v1`, not another generic Work arm. The native risk
