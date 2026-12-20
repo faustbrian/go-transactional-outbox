@@ -95,6 +95,17 @@ transaction. Apply the existing canonical migration history/index first and
 adopt the matching typed root/Kernel and native risk contracts before selection.
 No additional migration, sink or registry is introduced.
 
+`RiskEpochUnavailableSchema()` and
+`PersistRiskEpochUnavailable(ctx, tx, unavailable)` select the distinct
+`risk_valkey.epoch_unavailable.v1` metadata on the native owner's borrowed
+transaction. This is the immutable `RiskEpochUnavailableLifecycle` projection
+supplied by the native transition, with its original event, command, revision
+and occurrence time. It uses the same canonical binding and retained-event
+rules as publication; insertion, exact duplicate and rollback responsibility
+have the same meanings. It uses the existing canonical migrations and requires
+the matching root/Kernel and native risk contracts. It neither changes native
+eligibility nor asserts cache health or delivery, and is not a generic Work arm.
+
 `PersistCredentialReplacement(ctx, work)` additionally implements the kernel's
 native password-change lifecycle contract. It checks the staged original
 credential, tenant/user and exact successors, then persists one envelope using

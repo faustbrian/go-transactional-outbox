@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Persist the closed risk epoch-unavailable metadata on the native owner's
+  borrowed transaction. Retain the original canonical revision, occurrence and
+  event identity using the existing immutable binding and pruning rules, without
+  adding a migration or changing publication and generic Work behavior.
+
 - Persist exact HIBP configuration-change events through original Work and the
   existing canonical writer, preserving causal identity, closed scope and
   retained uniqueness without a legacy fallback or provider payload.
