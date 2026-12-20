@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add the dedicated canonical risk epoch-publication consumer on the native
+  owner's borrowed transaction. Report actual insertion versus proven retained
+  duplicate using the existing immutable binding and pruning authority; preserve
+  creation/site Work arms, password replacement and migration/SQL bytes.
+
 - Persist the opt-in typed canonical CAPTCHA site-disabled envelope through
   the existing lifecycle contributor and original transaction. Preserve the
   distinct transport/event IDs and retained uniqueness, reject missing typed

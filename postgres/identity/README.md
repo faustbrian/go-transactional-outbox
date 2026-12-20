@@ -61,6 +61,21 @@ canonical migration history and original Work, transport ID, canonical event
 ID, and retained uniqueness; it does not fall back to legacy JSON when the
 typed envelope is missing. It introduces no other lifecycle arms or migrations.
 
+The dedicated `RiskEpochPublicationSchema()` capability and
+`PersistRiskEpochPublication(ctx, tx, publication)` support exactly
+`risk_valkey.epoch_published.v1`, not another generic Work arm. The native risk
+owner supplies its existing transaction and immutable Kernel
+`RiskEpochPublicationLifecycle` only after checking the locked actual epoch
+revision, cut, original event and current authority. Constructing that metadata
+alone grants no native authority. The adapter reuses the same canonical binding,
+event-ID uniqueness, digest and pruning rules and preserves the derived original
+transport ID. It returns true only for newly inserted persistence in that
+uncommitted transaction, false only for an exact retained duplicate; any error
+requires caller rollback. It never begins, commits, rolls back or retains the
+transaction. Apply the existing canonical migration history/index first and
+adopt the matching typed root/Kernel and native risk contracts before selection.
+No additional migration, sink or registry is introduced.
+
 `PersistCredentialReplacement(ctx, work)` additionally implements the kernel's
 native password-change lifecycle contract. It checks the staged original
 credential, tenant/user and exact successors, then persists one envelope using

@@ -88,16 +88,23 @@ func (c *Contributor) persist(ctx context.Context, exec execute, query queryBool
 }
 
 func (c *Contributor) persistEnvelope(ctx context.Context, exec execute, query queryBool, r identitypostgres.StagedLifecycle, envelope outbox.Envelope) error {
+	_, err := c.persistEnvelopeResult(ctx, exec, query, r, envelope)
+	return err
+}
+
+// Preserve the one binding owner while exposing its actual accepted insertion
+// to a native transaction caller. Error-only Work callers keep their contract.
+func (c *Contributor) persistEnvelopeResult(ctx context.Context, exec execute, query queryBool, r identitypostgres.StagedLifecycle, envelope outbox.Envelope) (bool, error) {
 	if err := ctx.Err(); err != nil {
-		return failure(ctx, err)
+		return false, failure(ctx, err)
 	}
 	id, err := base64.RawURLEncoding.DecodeString(string(r.CommandID))
 	if err != nil || len(id) != 16 {
-		return invalid()
+		return false, invalid()
 	}
 	prepared, err := c.writer.PrepareInsert([]outbox.Envelope{envelope})
 	if err != nil {
-		return invalid()
+		return false, invalid()
 	}
 	digest := sha256.Sum256(envelope.CanonicalJSON())
 	bound := []any{r.ID, string(r.TenantID), id, int32(r.EventIndex), digest[:]}
@@ -105,42 +112,42 @@ func (c *Contributor) persistEnvelope(ctx context.Context, exec execute, query q
 	if r.CanonicalEnvelope.Valid() {
 		ready, err := query(ctx, canonicalLifecycleIndexSQL)
 		if err != nil {
-			return failure(ctx, err)
+			return false, failure(ctx, err)
 		}
 		if !ready {
-			return identity.UnavailableError{}
+			return false, identity.UnavailableError{}
 		}
 		claim, binding = canonicalLifecycleClaimSQL, canonicalLifecycleBindingSQL
 		bound = append(bound, string(r.CanonicalEnvelope.Record().EventID))
 	}
 	inserted, err := query(ctx, claim, bound...)
 	if err != nil {
-		return failure(ctx, err)
+		return false, failure(ctx, err)
 	}
 	sql, args := prepared.Statement()
 	if inserted {
 		count, err := exec(ctx, sql, args...)
 		if err != nil {
-			return failure(ctx, err)
+			return false, failure(ctx, err)
 		}
 		if count != 1 {
-			return identity.UnavailableError{}
+			return false, identity.UnavailableError{}
 		}
-		return nil
+		return true, nil
 	}
 	match, err := query(ctx, binding, bound...)
 	if err != nil {
-		return failure(ctx, err)
+		return false, failure(ctx, err)
 	}
 	if !match {
-		return identity.ConflictError{CommandID: r.CommandID}
+		return false, identity.ConflictError{CommandID: r.CommandID}
 	}
 	match, err = query(ctx, envelopeSQL, args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[9])
 	if err != nil {
-		return failure(ctx, err)
+		return false, failure(ctx, err)
 	}
 	if !match {
-		return identity.ConflictError{CommandID: r.CommandID}
+		return false, identity.ConflictError{CommandID: r.CommandID}
 	}
-	return nil
+	return false, nil
 }

@@ -31,10 +31,7 @@ var _ kernel.CanonicalCaptchaSiteLifecycleContributor = (*Contributor)(nil)
 // command/index/digest evidence remain the existing outbox owner's authority.
 func canonicalLifecycleEnvelope(r kernel.StagedLifecycle) (outbox.Envelope, error) {
 	s := r.CanonicalEnvelope.Record()
-	if !r.CanonicalEnvelope.Valid() || r.EventType != string(s.Schema) || r.EventIndex != 0 ||
-		r.AfterVersion != s.AggregateVersion || r.SubjectID != string(s.AggregateID) ||
-		r.TenantID != s.TenantID || r.CommandID != s.CommandID || r.OccurredAt.UnixMicro() != s.OccurredAtMicroseconds ||
-		r.CascadeID != "" || r.CascadeGeneration != 0 {
+	if !validCanonicalLifecycleProjection(r) {
 		return outbox.Envelope{}, invalid()
 	}
 	switch s.Schema {
@@ -51,6 +48,21 @@ func canonicalLifecycleEnvelope(r kernel.StagedLifecycle) (outbox.Envelope, erro
 	default:
 		return outbox.Envelope{}, invalid()
 	}
+	return canonicalTransportEnvelope(r)
+}
+
+func validCanonicalLifecycleProjection(r kernel.StagedLifecycle) bool {
+	s := r.CanonicalEnvelope.Record()
+	return r.CanonicalEnvelope.Valid() && r.EventType == string(s.Schema) && r.EventIndex == 0 &&
+		r.AfterVersion == s.AggregateVersion && r.SubjectID == string(s.AggregateID) &&
+		r.TenantID == s.TenantID && r.CommandID == s.CommandID && r.OccurredAt.UnixMicro() == s.OccurredAtMicroseconds &&
+		r.CascadeID == "" && r.CascadeGeneration == 0
+}
+
+// Callers select and validate a closed schema before sharing transport bytes.
+// This helper does not grant another arm to the generic Work phase.
+func canonicalTransportEnvelope(r kernel.StagedLifecycle) (outbox.Envelope, error) {
+	s := r.CanonicalEnvelope.Record()
 	payload, err := r.CanonicalEnvelope.MarshalBinary()
 	if err != nil {
 		return outbox.Envelope{}, invalid()
