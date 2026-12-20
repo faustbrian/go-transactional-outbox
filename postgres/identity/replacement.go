@@ -65,7 +65,12 @@ func (c *Contributor) persistCredentialEffect(ctx context.Context, w kernel.Work
 }
 
 func replacementEnvelope(r kernel.StagedLifecycle, s kernel.CredentialReplacementReceipt) (outbox.Envelope, error) {
-	return credentialEffectEnvelope(r, s, "identity.password.change", "password.changed.v1")
+	switch r.OperationID {
+	case "identity.password.change", "identity.admin.user-password-set":
+		return credentialEffectEnvelope(r, s, r.OperationID, "password.changed.v1")
+	default:
+		return outbox.Envelope{}, invalid()
+	}
 }
 
 func resetEnvelope(r kernel.StagedLifecycle, s kernel.CredentialReplacementReceipt) (outbox.Envelope, error) {

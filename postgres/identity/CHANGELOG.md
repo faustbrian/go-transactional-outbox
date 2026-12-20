@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Persist the exact administrative password-set operation through the existing
+  credential-successor envelope and original password-changed event authority.
+  Self-change/reset payloads and migration bytes remain unchanged.
+
 - Persist the opt-in canonical identity-created CBOR envelope through the
   existing lifecycle phase. Opt in to a fixed migration history with bounded
   metadata DDL and a separate concurrent retained-uniqueness index. Reject
