@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Persist exact canonical HIBP cache-reset events through existing Work, binding
+  actual predecessor and opaque configuration scope without legacy fallback.
+  Preserve current creation/site/configuration and dedicated risk writers,
+  retained uniqueness, SQL and migrations.
+
+- Persist the opt-in canonical CAPTCHA provider-secret-rotation envelope in the
+  original Work, with exact typed predecessor/site identity and no legacy
+  fallback. Existing retained uniqueness, writer SQL and migrations are unchanged.
+
 - Persist the opt-in canonical CAPTCHA configuration-change envelope in the
   original native Work. Bind its typed predecessor exactly, deny legacy
   fallback, and preserve the site/risk/admin/creation arms and existing

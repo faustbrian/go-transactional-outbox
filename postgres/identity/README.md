@@ -71,6 +71,15 @@ The original Work, transport/event IDs, retained uniqueness, digest and pruning
 owner are unchanged; adopt the matching root/Kernel and native configuration
 contracts before selecting the arm. No additional storage history is needed.
 
+`CanonicalCaptchaSecretLifecycleSchema()` additionally selects exactly the
+native `captcha.secret_rotated.v1` Work arm. Its exact secret-rotation operation,
+`captcha_site` aggregate, empty UserID and typed `SecretRotated.BeforeVersion`
+must match the original staged predecessor. Missing typed envelopes cannot
+downgrade to legacy JSON. The event carries causal revisions only, never provider
+credentials or their keyed linkage. The original Work, transport/event IDs,
+retained uniqueness and pruning owner are unchanged; no SQL or migration is
+added. Adopt the matching root/Kernel and native selected secret owner first.
+
 The dedicated `RiskEpochPublicationSchema()` capability and
 `PersistRiskEpochPublication(ctx, tx, publication)` support exactly
 `risk_valkey.epoch_published.v1`, not another generic Work arm. The native risk

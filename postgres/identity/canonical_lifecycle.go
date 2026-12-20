@@ -50,6 +50,16 @@ func canonicalLifecycleEnvelope(r kernel.StagedLifecycle) (outbox.Envelope, erro
 			r.BeforeVersion != s.ConfigurationChanged.BeforeVersion || r.SubjectType != "captcha_site" || r.UserID != "" {
 			return outbox.Envelope{}, invalid()
 		}
+	case identity.LifecycleCaptchaSecretRotatedV1:
+		if r.OperationID != identity.CaptchaSiteSecretRotateOperation().OperationID ||
+			r.BeforeVersion != s.SecretRotated.BeforeVersion || r.SubjectType != "captcha_site" || r.UserID != "" {
+			return outbox.Envelope{}, invalid()
+		}
+	case identity.LifecycleHIBPCacheResetV1:
+		if r.OperationID != identity.HIBPCacheResetOperation().OperationID ||
+			r.BeforeVersion != s.CacheReset.BeforeVersion || r.SubjectType != "hibp_configuration" || r.UserID != "" {
+			return outbox.Envelope{}, invalid()
+		}
 	case identity.LifecycleRiskEpochPublishedV1:
 		// Risk publication is admitted only by the dedicated borrowed transaction.
 		return outbox.Envelope{}, invalid()
