@@ -69,6 +69,10 @@ func canonicalLifecycleEnvelope(r kernel.StagedLifecycle) (outbox.Envelope, erro
 		if !validCanonicalSessionRevokedProjection(r) {
 			return outbox.Envelope{}, invalid()
 		}
+	case identity.LifecycleSessionFamilyRevokedV1:
+		if !validCanonicalSessionFamilyRevokedProjection(r) {
+			return outbox.Envelope{}, invalid()
+		}
 	case identity.LifecycleRiskEpochPublishedV1, identity.LifecycleRiskEpochUnavailableV1:
 		// Risk epoch events are admitted only by their dedicated borrowed transactions.
 		return outbox.Envelope{}, invalid()

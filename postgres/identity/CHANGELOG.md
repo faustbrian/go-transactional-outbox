@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Persist the explicitly selected guarded canonical family-revocation envelope
+  through the original lifecycle writer and retained event binding. Preserve
+  default scalar and single-session publication, SQL and migrations.
+
 - Persist explicitly selected canonical single-session revocation envelopes
   through the existing lifecycle writer and retained event binding. Preserve
   scalar publication, original transport identity and existing lifecycle arms.

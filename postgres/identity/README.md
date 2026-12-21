@@ -66,6 +66,21 @@ session, prove commit or grant another operation publication authority. A scalar
 publication. Other single-session operations and bulk/family events remain outside
 this canonical arm.
 
+`CanonicalSessionFamilyRevokedLifecycleSchema()` separately declares the
+guarded `session_family.revoked.v1` arm. It requires the root
+`SessionFamilyRevoked` envelope, `identity.session.revoke-family` operation,
+`session_family` aggregate, original effective user, service-account actor and
+exact native predecessor/successor. A single-session envelope or capability
+does not substitute. Original event/transport IDs, canonical bytes, primary
+occurrence and family ordering scope use the same retained binding and writer.
+Existing canonical migrations/indexes suffice; no SQL or migration changes.
+The original native guard still owns retired-token lineage, current policy,
+expiry and the family mutation. This writer grants none of those authorities,
+does not confirm a cache effect and cannot establish native commit on its own.
+Default scalar family events retain their legacy JSON profile. Select only
+after the matching public Kernel family registration and native guard are
+available; this writer alone does not activate that workflow.
+
 The same contributor additionally declares
 `CanonicalCaptchaSiteLifecycleSchema()` for the native selected
 `captcha.site_disabled.v1` arm. It requires the root typed `SiteDisabled`
