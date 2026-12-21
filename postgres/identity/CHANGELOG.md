@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Persist the exact selected canonical risk-policy-change envelope through the
+  original lifecycle writer and retained event binding. Reject missing typed
+  envelopes and mismatched native scope without legacy fallback; existing
+  lifecycle arms, SQL and migrations are unchanged.
+
 - Persist the explicitly selected guarded canonical family-revocation envelope
   through the original lifecycle writer and retained event binding. Preserve
   default scalar and single-session publication, SQL and migrations.

@@ -109,6 +109,16 @@ credentials or their keyed linkage. The original Work, transport/event IDs,
 retained uniqueness and pruning owner are unchanged; no SQL or migration is
 added. Adopt the matching root/Kernel and native selected secret owner first.
 
+`CanonicalRiskPolicyLifecycleSchema()` additionally selects exactly the native
+`risk.policy_changed.v1` Work arm. It requires the root typed `RiskPolicyChanged`
+envelope, exact policy-change operation, `risk_policy` aggregate, empty UserID
+and original predecessor/successor. Missing canonical envelopes cannot downgrade
+to legacy JSON. The existing writer preserves original Work, event/transport IDs,
+canonical bytes, occurrence, retained uniqueness and recovery evidence; no SQL,
+migration or separate emitter is added. Adopt the matching public root/Kernel and
+native selected policy owner before composition. This declaration does not
+authorize policy selection, rotate digest keys or refresh retained evidence.
+
 The dedicated `RiskEpochPublicationSchema()` capability and
 `PersistRiskEpochPublication(ctx, tx, publication)` support exactly
 `risk_valkey.epoch_published.v1`, not another generic Work arm. The native risk

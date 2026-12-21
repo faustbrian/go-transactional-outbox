@@ -65,6 +65,11 @@ func canonicalLifecycleEnvelope(r kernel.StagedLifecycle) (outbox.Envelope, erro
 			r.BeforeVersion != s.HIBPConfigurationChanged.BeforeVersion || r.SubjectType != "hibp_configuration" || r.UserID != "" {
 			return outbox.Envelope{}, invalid()
 		}
+	case identity.LifecycleRiskPolicyChangedV1:
+		if r.OperationID != identity.RiskPolicyChangeOperation().OperationID ||
+			r.BeforeVersion != s.RiskPolicyChanged.BeforeVersion || r.SubjectType != "risk_policy" || r.UserID != "" {
+			return outbox.Envelope{}, invalid()
+		}
 	case identity.LifecycleSessionRevokedV1:
 		if !validCanonicalSessionRevokedProjection(r) {
 			return outbox.Envelope{}, invalid()
