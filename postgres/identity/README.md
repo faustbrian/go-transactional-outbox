@@ -158,7 +158,9 @@ evidence, secrets or consumer acknowledgement is minted. Existing generic
 lifecycle bytes and schema remain unchanged; no new migration is required.
 
 `PersistCredentialReset(ctx, work)` implements the distinct kernel reset
-contract for `identity.password.reset-complete` / `password.reset.v1`.
+contract for `identity.password.reset-complete`,
+`identity.phone.password-reset-complete` and `identity.otp.password-reset`,
+each retaining its original operation under `password.reset.v1`.
 It retains the same credential-replacement envelope shape and independent
 successors without accepting password-change events through the reset method
 or reset events through the change method. Native proof/current recovery

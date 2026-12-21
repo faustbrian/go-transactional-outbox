@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Persist the exact selected email-OTP password-reset lifecycle through the
+  existing credential-reset effect writer. Retain its distinct operation and
+  independent successors; ordinary/phone payloads, validation and migrations
+  remain unchanged.
+
 - Persist the exact selected canonical risk-policy-change envelope through the
   original lifecycle writer and retained event binding. Reject missing typed
   envelopes and mismatched native scope without legacy fallback; existing

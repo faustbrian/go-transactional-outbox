@@ -75,7 +75,7 @@ func replacementEnvelope(r kernel.StagedLifecycle, s kernel.CredentialReplacemen
 
 func resetEnvelope(r kernel.StagedLifecycle, s kernel.CredentialReplacementReceipt) (outbox.Envelope, error) {
 	switch r.OperationID {
-	case "identity.password.reset-complete", "identity.phone.password-reset-complete":
+	case "identity.password.reset-complete", "identity.phone.password-reset-complete", "identity.otp.password-reset":
 		return credentialEffectEnvelope(r, s, r.OperationID, "password.reset.v1")
 	default:
 		return outbox.Envelope{}, invalid()
