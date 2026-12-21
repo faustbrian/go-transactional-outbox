@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Persist explicitly selected canonical single-session revocation envelopes
+  through the existing lifecycle writer and retained event binding. Preserve
+  scalar publication, original transport identity and existing lifecycle arms.
+
 - Persist the closed risk epoch-unavailable metadata on the native owner's
   borrowed transaction. Retain the original canonical revision, occurrence and
   event identity using the existing immutable binding and pruning rules, without

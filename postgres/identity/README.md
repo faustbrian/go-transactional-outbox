@@ -52,6 +52,20 @@ writer denies when the required unique index is absent, invalid or differently
 scoped. This is not a
 complete lifecycle/cascade/checkpoint consumer implementation.
 
+`CanonicalSessionRevokedLifecycleSchema()` additionally declares the canonical
+`session.revoked.v1` single-session arm. It accepts an explicitly supplied root
+`SessionRevoked` envelope for the existing `identity.session.revoke-one` command,
+with a `session` aggregate, nonempty original effective user, exact predecessor
+and immediate successor. The effective user is not the session aggregate ID.
+The original Work, transport ID, canonical event ID, occurrence and canonical
+payload bytes pass through the same retained binding and idempotent native insert
+owner. Existing canonical migrations/indexes suffice; no SQL or migration changes.
+This declaration does not implement native session command selection, revoke a
+session, prove commit or grant another operation publication authority. A scalar
+`session.revoked.v1` staged without a canonical envelope retains its legacy JSON
+publication. Other single-session operations and bulk/family events remain outside
+this canonical arm.
+
 The same contributor additionally declares
 `CanonicalCaptchaSiteLifecycleSchema()` for the native selected
 `captcha.site_disabled.v1` arm. It requires the root typed `SiteDisabled`
