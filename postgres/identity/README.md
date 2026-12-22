@@ -145,6 +145,17 @@ have the same meanings. It uses the existing canonical migrations and requires
 the matching root/Kernel and native risk contracts. It neither changes native
 eligibility nor asserts cache health or delivery, and is not a generic Work arm.
 
+`RiskReplayCompletedSchema()` and
+`PersistRiskReplayCompleted(ctx, tx, completed)` select the distinct
+`risk_valkey.replay_completed.v1` metadata on the native owner's borrowed
+closure transaction. This is the immutable `RiskReplayCompletedLifecycle`
+projection on the `risk_velocity_replay` subject: its version is the recovery
+lease generation, which is non-contiguous, so it carries no predecessor. It
+uses the same canonical binding, retained-event, duplicate and rollback rules
+as publication and the existing canonical migrations. It is history only: it
+neither changes native eligibility nor admits velocity debits, and is not a
+generic Work arm.
+
 `PersistCredentialReplacement(ctx, work)` additionally implements the kernel's
 native password-change lifecycle contract. It checks the staged original
 credential, tenant/user and exact successors, then persists one envelope using

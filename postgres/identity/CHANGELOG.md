@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Persist the closed risk replay-completion metadata on the native owner's
+  borrowed closure transaction, with the original canonical event identity
+  and the existing immutable binding and pruning rules. Generic Work still
+  rejects the arm; no migration is added.
+
 - Persist the exact selected email-OTP password-reset lifecycle through the
   existing credential-reset effect writer. Retain its distinct operation and
   independent successors; ordinary/phone payloads, validation and migrations
