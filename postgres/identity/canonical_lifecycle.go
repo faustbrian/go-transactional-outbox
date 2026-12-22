@@ -122,6 +122,14 @@ const canonicalLifecycleBindingSQL = `SELECT EXISTS(SELECT 1 FROM public.identit
  WHERE effect_id=$1::text AND tenant_id=$2::text AND command_id=$3::bytea
  AND event_index=$4::integer AND canonical_sha256=$5::bytea AND canonical_event_id=$6::text)`
 
+// CanonicalLifecycleIndexSQL is the exact structural proof this writer runs
+// before persisting a canonical event: one boolean column that is true only
+// when the retained event-ID index is present, unique, valid, ready and of the
+// installed shape. Native owners may run it as a readiness gate so their own
+// check cannot drift from the writer's. It takes no parameters, performs no
+// writes and grants no authority.
+const CanonicalLifecycleIndexSQL = canonicalLifecycleIndexSQL
+
 // Fail closed if only the metadata suffix was installed or a concurrent build
 // failed. A same-named invalid, nonunique, differently scoped index is not proof.
 const canonicalLifecycleIndexSQL = `SELECT EXISTS(

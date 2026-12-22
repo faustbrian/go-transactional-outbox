@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Export `CanonicalLifecycleIndexSQL`, the writer's own structural proof of
+  the retained canonical event-ID index, so native owners can gate readiness
+  on the same check. No behaviour changes.
+
 - Persist the closed risk replay-completion metadata on the native owner's
   borrowed closure transaction, with the original canonical event identity
   and the existing immutable binding and pruning rules. Generic Work still

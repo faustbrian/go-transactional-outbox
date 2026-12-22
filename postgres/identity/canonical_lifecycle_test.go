@@ -2,6 +2,7 @@ package identityoutbox
 
 import (
 	"github.com/faustbrian/go-authorization/v3"
+	"strings"
 	"testing"
 
 	identity "github.com/faustbrian/go-identity"
@@ -49,5 +50,11 @@ func TestCanonicalLifecycleRetainsExistingTransportIdentity(t *testing.T) {
 	r.TenantID = "another-tenant"
 	if _, err := lifecycleEnvelope(r); err == nil {
 		t.Fatal("canonical event was transplanted across the original native scope")
+	}
+}
+
+func TestCanonicalLifecycleIndexSQLIsTheWritersCheck(t *testing.T) {
+	if CanonicalLifecycleIndexSQL != canonicalLifecycleIndexSQL || !strings.Contains(CanonicalLifecycleIndexSQL, "identity_outbox_canonical_event_id") {
+		t.Fatal("exported readiness SQL drifted from the writer's index check")
 	}
 }
