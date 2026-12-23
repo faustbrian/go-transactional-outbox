@@ -18,50 +18,58 @@ import (
 	identityoutbox "github.com/faustbrian/go-transactional-outbox/postgres/identity"
 )
 
-// passkeyCompromisePhase is a denial-only native participant: the kernel owns
-// the reference, user and credential-authority mutation; this phase only
-// returns its exact frozen intent and receipt.
-type passkeyCompromisePhase struct {
-	command identity.Command
-	intent  kernel.CredentialCompromiseIntent
+// credentialCompromisePhase is a denial-only native participant: the kernel
+// owns the reference, user and credential-authority mutation; this phase only
+// returns its exact frozen intent and receipt. password selects the password
+// owner instead of the passkey owner.
+type credentialCompromisePhase struct {
+	command  identity.Command
+	intent   kernel.CredentialCompromiseIntent
+	password bool
 }
 
-func (*passkeyCompromisePhase) Descriptor() kernel.ContributorDescriptor {
+func (p *credentialCompromisePhase) Descriptor() kernel.ContributorDescriptor {
+	if p.password {
+		return kernel.ContributorDescriptor{Owner: "identity/password/postgres", ContractID: "identity.password", Version: 1}
+	}
 	return kernel.ContributorDescriptor{Owner: "passkey/postgres", ContractID: "identity.passkey", Version: 1}
 }
-func (*passkeyCompromisePhase) FeatureOperations() []identity.FeatureOperation {
+func (p *credentialCompromisePhase) FeatureOperations() []identity.FeatureOperation {
+	if p.password {
+		return []identity.FeatureOperation{{Owner: "identity/password", OperationID: "identity.password.mark-compromised", SchemaID: "identity.password.mark-compromised.outbox-test-v1", SchemaVersion: 1, RecordRequirement: identity.FeatureRecordRequired}}
+	}
 	return []identity.FeatureOperation{{Owner: "passkey", OperationID: "identity.passkey.mark-compromised", SchemaID: "identity.passkey.mark-compromised.outbox-test-v1", SchemaVersion: 1, RecordRequirement: identity.FeatureRecordRequired}}
 }
-func (p *passkeyCompromisePhase) ValidateFeatureCommand(c identity.Command, _ kernel.CommandPlan) error {
+func (p *credentialCompromisePhase) ValidateFeatureCommand(c identity.Command, _ kernel.CommandPlan) error {
 	if c != p.command {
 		return identity.ForbiddenError{}
 	}
 	return nil
 }
-func (p *passkeyCompromisePhase) CredentialCompromise(c identity.Command) (kernel.CredentialCompromiseIntent, error) {
+func (p *credentialCompromisePhase) CredentialCompromise(c identity.Command) (kernel.CredentialCompromiseIntent, error) {
 	if c != p.command {
 		return kernel.CredentialCompromiseIntent{}, identity.ForbiddenError{}
 	}
 	return p.intent, nil
 }
-func (p *passkeyCompromisePhase) ApplyFeature(_ context.Context, _ kernel.Work, c identity.Command) (identity.FeatureReceipt, error) {
+func (p *credentialCompromisePhase) ApplyFeature(_ context.Context, _ kernel.Work, c identity.Command) (identity.FeatureReceipt, error) {
 	s, _ := c.Feature()
 	return identity.FeatureReceipt{Operation: s.Operation, BeforeVersion: p.intent.Credential.Version, AfterVersion: p.intent.Credential.Version + 1}, nil
 }
-func (*passkeyCompromisePhase) CheckFeatureCommit(context.Context, kernel.Work, identity.Command) error {
+func (*credentialCompromisePhase) CheckFeatureCommit(context.Context, kernel.Work, identity.Command) error {
 	return nil
 }
-func (*passkeyCompromisePhase) RecoverParticipant(context.Context, kernel.RecoveryWork) (kernel.RecoveryStatus, error) {
+func (*credentialCompromisePhase) RecoverParticipant(context.Context, kernel.RecoveryWork) (kernel.RecoveryStatus, error) {
 	return kernel.RecoveryUnknown, nil
 }
 
-func compromiseAudit(t *testing.T, ctx context.Context, b identity.CommandBinding, before, after uint64) audit.Record {
+func compromiseAudit(t *testing.T, ctx context.Context, b identity.CommandBinding, action string, before, after uint64) audit.Record {
 	t.Helper()
 	builder, err := audit.NewBuilder(audit.BuilderConfig{IDGenerator: func() (string, error) { id, err := identity.NewSubjectID(); return string(id), err }})
 	if err != nil {
 		t.Fatal(err)
 	}
-	record, err := builder.Build(audit.RecordInput{Action: "identity.passkey.mark_compromised", OccurredAt: time.Now().UTC().Truncate(time.Microsecond), Outcome: audit.OutcomeSucceeded, ReasonCode: "completed", Actor: audit.ActorInput{Kind: audit.ActorHuman, ID: string(b.ActorID)}, Subject: audit.SubjectInput{Type: "credential", ID: b.RecordID}, Context: audit.ContextInput{TenantID: string(b.TenantID), CorrelationID: b.CorrelationID}, Changes: audit.ChangeSetInput{Redacted: true}, Policy: audit.PolicyMetadata{PolicyID: b.PolicyID, Version: "1"}, Attributes: map[string]string{"identity.profile": "identity.security.v1", "command.id": string(b.CommandID), "retention.class": "protected", "aggregate.type": "credential", "aggregate.id": b.RecordID, "aggregate.before_version": strconv.FormatUint(before, 10), "aggregate.after_version": strconv.FormatUint(after, 10)}})
+	record, err := builder.Build(audit.RecordInput{Action: action, OccurredAt: time.Now().UTC().Truncate(time.Microsecond), Outcome: audit.OutcomeSucceeded, ReasonCode: "completed", Actor: audit.ActorInput{Kind: audit.ActorHuman, ID: string(b.ActorID)}, Subject: audit.SubjectInput{Type: "credential", ID: b.RecordID}, Context: audit.ContextInput{TenantID: string(b.TenantID), CorrelationID: b.CorrelationID}, Changes: audit.ChangeSetInput{Redacted: true}, Policy: audit.PolicyMetadata{PolicyID: b.PolicyID, Version: "1"}, Attributes: map[string]string{"identity.profile": "identity.security.v1", "command.id": string(b.CommandID), "retention.class": "protected", "aggregate.type": "credential", "aggregate.id": b.RecordID, "aggregate.before_version": strconv.FormatUint(before, 10), "aggregate.after_version": strconv.FormatUint(after, 10)}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +84,9 @@ func compromiseAudit(t *testing.T, ctx context.Context, b identity.CommandBindin
 	return record
 }
 
-func TestPasskeyCompromiseOutboxComposition(t *testing.T) {
+// Both credential owners compose through the same contributor: password mode
+// commits password.compromised.v1 under the password owner and kind.
+func TestCredentialCompromiseOutboxComposition(t *testing.T) {
 	ctx, pool := passkeyOutboxDatabase(t)
 	base := kernel.CredentialMigrationSource{Base: kernel.StatusMigrationSource{Base: kernel.MigrationSource{}, Version: 10}, Version: 11}
 	history, err := (kernel.CredentialCompromiseMigrationSource{Base: kernel.PasskeyRegistrationMigrationSource{Base: kernel.PasswordSignupAcceptanceMigrationSource{Base: kernel.PasswordRegistrationMigrationSource{Base: base, Version: 12}, Version: 13}, Version: 14}, Version: 15}).Load(ctx)
@@ -102,7 +112,7 @@ func TestPasskeyCompromiseOutboxComposition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, mode := range []string{"commit", "event-failure", "stale-epoch"} {
+	for _, mode := range []string{"commit", "event-failure", "stale-epoch", "password"} {
 		t.Run(mode, func(t *testing.T) {
 			commandID, err := identity.NewCommandID()
 			if err != nil {
@@ -110,16 +120,21 @@ func TestPasskeyCompromiseOutboxComposition(t *testing.T) {
 			}
 			userID, credentialID := identity.UserID("compromise-user-"+mode), identity.CredentialID("compromise-ref-"+mode)
 			epoch := uint64(7)
+			password := mode == "password"
+			kind, owner, action, event := identity.CredentialPasskey, "passkey", "identity.passkey.mark_compromised", "passkey.compromised.v1"
+			if password {
+				kind, owner, action, event = identity.CredentialPassword, "identity/password", "identity.password.mark_compromised", "password.compromised.v1"
+			}
 			if _, err := pool.Raw().Exec(ctx, `INSERT INTO identity.users(tenant_id,user_id,status,version,credential_version,identifier_version,authority_version) VALUES('tenant-a',$1,'active',11,7,17,19)`, string(userID)); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := pool.Raw().Exec(ctx, `INSERT INTO identity.credential_references(tenant_id,user_id,credential_id,kind,owner,version,enabled) VALUES('tenant-a',$1,$2,2,'passkey',3,true)`, string(userID), string(credentialID)); err != nil {
+			if _, err := pool.Raw().Exec(ctx, `INSERT INTO identity.credential_references(tenant_id,user_id,credential_id,kind,owner,version,enabled) VALUES('tenant-a',$1,$2,$3,$4,3,true)`, string(userID), string(credentialID), int(kind), owner); err != nil {
 				t.Fatal(err)
 			}
 			if mode == "stale-epoch" {
 				epoch++
 			}
-			p := &passkeyCompromisePhase{intent: kernel.CredentialCompromiseIntent{Credential: identity.CredentialRef{ID: credentialID, TenantID: "tenant-a", UserID: userID, Kind: identity.CredentialPasskey, Owner: "passkey", Version: 3}, ExpectedUserVersion: 11, ExpectedAuthorityVersion: epoch}}
+			p := &credentialCompromisePhase{password: password, intent: kernel.CredentialCompromiseIntent{Credential: identity.CredentialRef{ID: credentialID, TenantID: "tenant-a", UserID: userID, Kind: kind, Owner: owner, Version: 3}, ExpectedUserVersion: 11, ExpectedAuthorityVersion: epoch}}
 			op := p.FeatureOperations()[0]
 			binding := identity.CommandBinding{CommandID: commandID, TenantID: "tenant-a", UserID: userID, ActorID: identity.ActorID(userID), ActorKind: authorization.SubjectUser, OperationID: op.OperationID, SchemaID: op.SchemaID, SchemaVersion: 1, PolicyID: "policy", PolicyVersion: 1, CorrelationID: "clone-verdict", RecordID: string(credentialID)}
 			fields, err := kernel.CredentialCompromiseFields(p.intent)
@@ -138,11 +153,11 @@ func TestPasskeyCompromiseOutboxComposition(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			auditDigest, err := kernel.FeatureAuditBindingDigest(binding, op, "credential", compromiseAudit(t, ctx, binding, 3, 4))
+			auditDigest, err := kernel.FeatureAuditBindingDigest(binding, op, "credential", compromiseAudit(t, ctx, binding, action, 3, 4))
 			if err != nil {
 				t.Fatal(err)
 			}
-			plan, err := coordinator.PrepareCommandPlan(binding, p.command, kernel.CommandPlan{Contributors: registry.Descriptors(), Feature: &kernel.FeatureRegistration{Contributor: p.Descriptor(), Operation: op}, SubjectType: "credential", Audits: []kernel.AuditPlan{{EventType: "identity.passkey.mark_compromised", SchemaVersion: 1, BindingDigest: auditDigest, RetentionPolicyVersion: 1, RequiredRecordCount: 1, MaxRecordBytes: 16384, MaxAggregateBytes: 16384, Required: true, RetentionClass: "protected"}}, Lifecycle: &kernel.LifecyclePlan{EventType: "passkey.compromised.v1", BeforeVersion: 3, AfterVersion: 4}})
+			plan, err := coordinator.PrepareCommandPlan(binding, p.command, kernel.CommandPlan{Contributors: registry.Descriptors(), Feature: &kernel.FeatureRegistration{Contributor: p.Descriptor(), Operation: op}, SubjectType: "credential", Audits: []kernel.AuditPlan{{EventType: action, SchemaVersion: 1, BindingDigest: auditDigest, RetentionPolicyVersion: 1, RequiredRecordCount: 1, MaxRecordBytes: 16384, MaxAggregateBytes: 16384, Required: true, RetentionClass: "protected"}}, Lifecycle: &kernel.LifecyclePlan{EventType: event, BeforeVersion: 3, AfterVersion: 4}})
 			if err != nil {
 				t.Fatal("prepare", err)
 			}
@@ -170,7 +185,7 @@ func TestPasskeyCompromiseOutboxComposition(t *testing.T) {
 			} else {
 				result, err = coordinator.Commit(work, result)
 			}
-			success := mode == "commit"
+			success := mode == "commit" || password
 			if success && (err != nil || result.Outcome != identity.CommitOutcomeCommitted) {
 				t.Fatal("compromise did not commit", err, applyErr)
 			}
@@ -194,7 +209,7 @@ func TestPasskeyCompromiseOutboxComposition(t *testing.T) {
 				t.Fatal("compromise effects not atomic", credentialEpoch, userVersion, reference, enabled, events, retained)
 			}
 			var exact bool
-			if err := pool.Raw().QueryRow(ctx, `SELECT m.topic='passkey.compromised.v1' AND p->>'profile'='identity-credential-compromise-v1' AND p->>'before_user_version'='11' AND p->>'after_user_version'='12' AND p->>'before_authority_version'='7' AND p->>'after_authority_version'='8' AND p->'lifecycle'->>'operation_id'='identity.passkey.mark-compromised' AND p->'lifecycle'->>'subject_type'='credential' AND p->'lifecycle'->>'subject_id'=$2 AND p->'lifecycle'->>'before_version'='3' AND p->'lifecycle'->>'after_version'='4' FROM public.outbox_messages m CROSS JOIN LATERAL (SELECT convert_from(m.payload,'UTF8')::jsonb AS p) j WHERE m.metadata->>'identity.command_id'=$1`, string(commandID), string(credentialID)).Scan(&exact); err != nil || !exact {
+			if err := pool.Raw().QueryRow(ctx, `SELECT m.topic=$3 AND p->>'profile'='identity-credential-compromise-v1' AND p->>'before_user_version'='11' AND p->>'after_user_version'='12' AND p->>'before_authority_version'='7' AND p->>'after_authority_version'='8' AND p->'lifecycle'->>'operation_id'=$4 AND p->'lifecycle'->>'subject_type'='credential' AND p->'lifecycle'->>'subject_id'=$2 AND p->'lifecycle'->>'before_version'='3' AND p->'lifecycle'->>'after_version'='4' FROM public.outbox_messages m CROSS JOIN LATERAL (SELECT convert_from(m.payload,'UTF8')::jsonb AS p) j WHERE m.metadata->>'identity.command_id'=$1`, string(commandID), string(credentialID), event, op.OperationID).Scan(&exact); err != nil || !exact {
 				t.Fatal("canonical compromise envelope", err)
 			}
 		})
