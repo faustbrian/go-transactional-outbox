@@ -178,6 +178,18 @@ or reset events through the change method. Native proof/current recovery
 admission, password material and atomic session revocation remain their owners'
 obligations. Publication is not an acknowledgement of downstream invalidation.
 
+`PersistCredentialCompromise(ctx, work)` implements the kernel's
+credential-compromise lifecycle contract for `identity.password.mark-compromised`
+(`password.compromised.v1`, owner `identity/password`) and
+`identity.passkey.mark-compromised` (`passkey.compromised.v1`, owner `passkey`).
+It checks the staged credential, tenant/user and exact successors, then persists
+one envelope with payload profile `identity-credential-compromise-v1`: the
+unchanged `identity-lifecycle-v1` record as `lifecycle` plus the same decimal
+user and credential-authority successors as replacement. The authority
+successor is what denies every prior session. A password receipt cannot satisfy
+a passkey event or the reverse. Detection, native state and cascade cleanup
+remain their owners' obligations, and publication acknowledges none of them.
+
 `PersistMagicLinkRegistration(ctx, work)` persists the staged login event and
 the kernel's distinct `user.created.v1` event for signup-by-link. Both retain
 their original command/index identities in the existing outbox schema. Any

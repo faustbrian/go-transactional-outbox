@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Implement `PersistCredentialCompromise`, so the kernel credential-compromise
+  path can run in production. It persists `password.compromised.v1` or
+  `passkey.compromised.v1` with the user and credential-authority successors
+  in the `identity-credential-compromise-v1` payload, beside the retained
+  lifecycle binding, as credential replacement does.
+
 - Export `CanonicalLifecycleIndexSQL`, the writer's own structural proof of
   the retained canonical event-ID index, so native owners can gate readiness
   on the same check. No behaviour changes.
