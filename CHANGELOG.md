@@ -8,6 +8,8 @@ publisher contracts are public compatibility surfaces.
 
 ## Unreleased
 
+## 2.4.0 - 2026-12-28
+
 ### Added
 
 - Register fixed public labels in `postgres.StoreConfig.FailureCodes` to
