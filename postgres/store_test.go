@@ -74,6 +74,53 @@ func TestNewStoreAndClaimRejectInvalidInput(t *testing.T) {
 	}
 }
 
+type retryRecorder struct {
+	faultDatabase
+	micros int64
+}
+
+func (recorder *retryRecorder) Exec(_ context.Context, _ string, args ...any) (pgconn.CommandTag, error) {
+	if len(args) != 4 {
+		return pgconn.CommandTag{}, errors.New("expected four retry parameters")
+	}
+	delay, ok := args[2].(int64)
+	if !ok {
+		return pgconn.CommandTag{}, errors.New("expected a microsecond count")
+	}
+	recorder.micros = delay
+
+	return pgconn.NewCommandTag("UPDATE 1"), nil
+}
+
+func TestRetryPreservesConfiguredDelay(t *testing.T) {
+	t.Parallel()
+
+	db := &retryRecorder{}
+	for _, limit := range []time.Duration{-1, time.Minute - 1, time.Hour + 1} {
+		if _, err := newStore(db, StoreConfig{MaxRetryDelay: limit}); !errors.Is(err, ErrInvalidRetryDelay) {
+			t.Errorf("retry ceiling %s: got %v, want invalid delay", limit, err)
+		}
+	}
+	lease := LeaseRef{ID: "event", Token: "token"}
+	for _, delay := range []time.Duration{
+		time.Minute, time.Minute + time.Microsecond, 61*time.Second + 123456*time.Microsecond, time.Hour,
+	} {
+		store, err := newStore(db, StoreConfig{MaxRetryDelay: delay})
+		if err != nil {
+			t.Fatal(err)
+		}
+		db.micros = -1
+		if err := store.Retry(t.Context(), lease, delay, nil); err != nil || db.micros != delay.Microseconds() {
+			t.Errorf("retry %v: bound %d microseconds, error %v", delay, db.micros, err)
+		}
+		for _, invalid := range []time.Duration{-1, delay + 1} {
+			if err := store.Retry(t.Context(), lease, invalid, nil); !errors.Is(err, ErrInvalidRetryDelay) {
+				t.Errorf("retry %v at limit %v: got %v, want invalid delay", invalid, delay, err)
+			}
+		}
+	}
+}
+
 func TestInspectRejectsUnboundedOrInvalidRequests(t *testing.T) {
 	t.Parallel()
 

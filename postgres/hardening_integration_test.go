@@ -71,6 +71,59 @@ func TestHardeningPersistenceContracts(t *testing.T) {
 		testLeaseExpiryFencing(t, ctx, pool)
 	})
 
+	t.Run("schedules an extended retry on the database clock", func(t *testing.T) {
+		const delay = 61*time.Second + 123456*time.Microsecond
+		if _, err := pool.Exec(ctx, `
+INSERT INTO outbox_messages
+    (id, topic, payload, payload_version, available_at, created_at)
+VALUES
+    ('extended-retry', 'pending.job', '{}', 1, clock_timestamp(), clock_timestamp())`); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if _, err := pool.Exec(ctx, "DELETE FROM outbox_messages WHERE id = 'extended-retry'"); err != nil {
+				t.Error(err)
+			}
+		})
+		store, err := outboxpostgres.NewStore(pool, outboxpostgres.StoreConfig{MaxRetryDelay: time.Hour})
+		if err != nil {
+			t.Fatal(err)
+		}
+		worker, err := outboxrelay.New(store, integrationPublisherFunc(func(context.Context, outbox.Envelope) error {
+			return errors.New("busy")
+		}), outboxrelay.Config{
+			Owner: "extended", BatchSize: 1, Workers: 1, MaxRetryDelay: time.Hour,
+			Backoff: func(int) time.Duration { return delay },
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var before time.Time
+		if err := pool.QueryRow(ctx, "SELECT clock_timestamp()").Scan(&before); err != nil {
+			t.Fatal(err)
+		}
+
+		result, err := worker.RunOnce(ctx)
+		if err != nil || result.Retried != 1 {
+			t.Fatalf("schedule retry: %#v, %v", result, err)
+		}
+
+		var available, after time.Time
+		if err := pool.QueryRow(ctx, `
+SELECT available_at, clock_timestamp() FROM outbox_messages
+WHERE id = 'extended-retry' AND state = 'pending' AND attempts = 1
+  AND lease_owner IS NULL AND leased_until IS NULL AND lease_token IS NULL`).Scan(&available, &after); err != nil {
+			t.Fatalf("read settled retry: %v", err)
+		}
+		if available.Before(before.Add(delay)) || available.After(after.Add(delay)) {
+			t.Fatalf("retry at %s outside database window [%s, %s]", available, before.Add(delay), after.Add(delay))
+		}
+		if next, err := worker.RunOnce(ctx); err != nil || next.Claimed != 0 {
+			t.Fatalf("immediate reclaim: %#v, %v", next, err)
+		}
+	})
+
 	t.Run("keeps writer failures atomic", func(t *testing.T) {
 		t.Run("proves a different transaction is not atomic", func(t *testing.T) {
 			applicationTx, err := pool.Begin(ctx)

@@ -61,7 +61,7 @@ non-terminal.
 | During lease renewal | Existing lease remains until its deadline | Renewal failure or heartbeat panic cancels publication and performs no stale transition; expiry permits reclaim. | Heartbeat failure/panic/cancellation and stale-token cases |
 | Publisher panics | `leased` | Panic becomes payload-safe `ErrPublisherPanic` and follows normal failure policy. | Unit and live PostgreSQL durable-retry regressions |
 | Classifier panics or returns an invalid class | `pending` after retry commit | Relay uses transient policy and returns a payload-safe policy error. | Unit and live PostgreSQL policy matrix |
-| Backoff panics or returns an invalid delay | `pending` after retry commit | Relay uses zero or the one-minute maximum and returns a safe policy error. | Unit and live PostgreSQL policy matrix |
+| Backoff panics or returns an invalid delay | `pending` after retry commit | Relay uses zero or the configured ceiling and returns a safe policy error. | Unit and live PostgreSQL policy matrix |
 | Relay or store diagnostic clock panics | Normal durable transition | Clock output is diagnostic only; panic containment substitutes zero time and the operation continues. | Unit and live PostgreSQL delivery/prune regressions |
 | After publisher acceptance, before delivered update | `leased` | Lease expiry republishes it. Duplicate delivery is expected. | Injected delivered-update failure and reclaim |
 | During delivered update or commit | `leased` or `delivered`; client result can be unknown | If leased, it republishes after expiry; if delivered, normal claims exclude it. | Canceled transition matrix and duplicate-window regression |
@@ -91,8 +91,9 @@ Envelope field sizes, claim batches, administrative batches, lease duration,
 relay batch size, workers, attempts, polling, transition cleanup, and retry
 delay are bounded. Store and relay batches cannot exceed 1,000, workers cannot
 exceed 256, attempts cannot exceed 10,000, and leases cannot exceed 24 hours.
-Default and injected retry policies cannot exceed one minute; the default uses
-capped exponential backoff with full jitter.
+The default uses exponential backoff with full jitter capped at one minute.
+Custom backoff may run up to an hour when the relay and store both permit it.
+The retry delay does not extend the publication lease.
 
 ## Threat boundaries
 

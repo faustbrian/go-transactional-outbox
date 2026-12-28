@@ -42,7 +42,7 @@ maximum is 6553 envelopes.
 
 | Contract | Exported surface |
 |---|---|
-| Configuration | `StoreConfig`: schema, table, maximum claim/admin batches, maximum lease duration, token generator, replay authorizer, observer, clock |
+| Configuration | `StoreConfig`: schema, table, maximum claim/admin batches, maximum lease duration, retry ceiling, token generator, replay authorizer, observer, clock |
 | Claiming | `SerializationMode` (`SerializeNone`, `SerializeByOrderingKey`, `SerializeByTopic`); `ClaimRequest`; `Claim`; `LeaseRef`; `Claim` |
 | Lease transitions | `ExtendLease`, `MarkDelivered`, `Retry`, `DeadLetter`, `ReleaseLease` |
 | Replay | `ReplayRequest`; `ReplayAuthorizer`; `ReplayAuthorizeFunc`; `Replay` |
@@ -65,7 +65,7 @@ zero time and never changes a database transition.
 |---|---|
 | Dependencies | `Publisher`; `Store` |
 | Failure policy | `ErrorClass`; `ErrorTransient`; `ErrorPermanent` |
-| Configuration | `Config`: owner, batch size, workers, lease duration, renewal interval, maximum attempts, poll interval, transition timeout, clock, backoff, classifier, wait function, serialization, observer, logger, heartbeat |
+| Configuration | `Config`: owner, batch size, workers, lease duration, renewal interval, maximum attempts, poll interval, transition timeout, retry ceiling, clock, backoff, classifier, wait function, serialization, observer, logger, heartbeat |
 | Runtime | `Relay`; `New`; `Run`; `RunOnce`; `Readiness`; `Result` with claimed, published, delivered, retried, dead-lettered, and released counts |
 | Errors | `ErrStoreRequired`, `ErrPublisherRequired`, `ErrPublisherPanic`, `ErrClassifierPanic`, `ErrInvalidErrorClass`, `ErrBackoffPanic`, `ErrInvalidBackoff`, `ErrHeartbeatPanic`, `ErrClaimBatchOverflow`, `ErrOwnerRequired`, `ErrInvalidConfig` |
 
@@ -73,7 +73,7 @@ Defaults are batch 100, `runtime.GOMAXPROCS(0)` workers capped at 256, 30-second
 half-lease renewal, 10 attempts, one-second polling, five-second detached
 transition cleanup, and at most one minute of retry backoff. A full batch is
 repolled immediately; a partial batch waits once. Absolute ceilings are 1,000
-records, 256 workers, 10,000 attempts, and a 24-hour lease.
+records, 256 workers, 10,000 attempts, a 24-hour lease, and a one-hour retry delay.
 The relay clock affects observation latency only; panic containment substitutes
 zero time and never changes a relay transition.
 

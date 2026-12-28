@@ -113,12 +113,13 @@ func TestBoundedBackoffExactLimits(t *testing.T) {
 		"zero": 0,
 		"max":  maximumBackoff,
 	} {
-		got, err := boundedBackoff(func(int) time.Duration { return delay }, 1)
+		got, err := boundedBackoff(func(int) time.Duration { return delay }, 1, maximumBackoff)
 		if err != nil || got != delay {
 			t.Fatalf("%s delay/error = %s/%v", name, got, err)
 		}
 	}
-	if delay, err := boundedBackoff(func(int) time.Duration { return maximumBackoff + 1 }, 1); !errors.Is(err, ErrInvalidBackoff) || delay != maximumBackoff {
+	delay, err := boundedBackoff(func(int) time.Duration { return maximumBackoff + 1 }, 1, maximumBackoff)
+	if !errors.Is(err, ErrInvalidBackoff) || delay != maximumBackoff {
 		t.Fatalf("overflow delay/error = %s/%v", delay, err)
 	}
 }

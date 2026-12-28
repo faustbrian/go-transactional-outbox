@@ -73,7 +73,7 @@ func TestStoreOperationsAcceptExactRequestLimits(t *testing.T) {
 	}
 	if err := extensionStore.Retry(context.Background(), LeaseRef{
 		ID: identifier, Token: identifier,
-	}, maximumRetryDelay, nil); !errors.Is(err, ErrLeaseLost) {
+	}, time.Minute, nil); !errors.Is(err, ErrLeaseLost) {
 		t.Fatalf("exact retry delay error = %v", err)
 	}
 

@@ -8,6 +8,12 @@ publisher contracts are public compatibility surfaces.
 
 ## Unreleased
 
+### Added
+
+- Set `MaxRetryDelay` on both the relay and PostgreSQL store to allow
+  custom retry delays up to one hour. The default limit and built-in jitter
+  still cap retries at one minute. No database migration is needed.
+
 ### Changed
 
 - Run CI with this repository's own `scripts/check.sh` and standard tools

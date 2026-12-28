@@ -21,7 +21,7 @@
   requested relay batch. Fix the Store contract; unprocessed leases recover by
   expiry.
 - **`ErrInvalidRetryDelay`:** a direct Store caller requested a negative delay
-  or more than one minute. Pass a duration within the documented bound; do not
+  or a delay above the store limit. Match both `MaxRetryDelay` values; do not
   convert it to a host timestamp.
 - **Pool instead of transaction:** not supported. Application and outbox writes
   must use the exact same caller-owned `pgx.Tx`.

@@ -183,6 +183,49 @@ func TestRunOnceSchedulesClassifiedRetry(t *testing.T) {
 	}
 }
 
+func TestRunOnceHonorsConfiguredRetryLimit(t *testing.T) {
+	t.Parallel()
+
+	const extended = 61*time.Second + 123456*time.Microsecond
+	for _, test := range []struct {
+		limit time.Duration
+		delay time.Duration
+		want  time.Duration
+		err   error
+	}{
+		{0, extended, time.Minute, relay.ErrInvalidBackoff},
+		{time.Minute, 100 * time.Millisecond, 100 * time.Millisecond, nil},
+		{time.Hour, time.Minute + time.Microsecond, time.Minute + time.Microsecond, nil},
+		{time.Hour, extended, extended, nil},
+		{time.Hour, time.Hour, time.Hour, nil},
+		{extended, extended + 1, extended, relay.ErrInvalidBackoff},
+	} {
+		store := &recordingStore{claims: []postgres.Claim{claim("retry", 1)}}
+		worker := newRelay(t, store, &recordingPublisher{err: errors.New("busy")}, relay.Config{
+			MaxRetryDelay: test.limit,
+			Backoff:       func(int) time.Duration { return test.delay },
+		})
+		result, err := worker.RunOnce(t.Context())
+		if !errors.Is(err, test.err) || result.Retried != 1 || len(store.retried) != 1 || store.retried[0].delay != test.want {
+			t.Errorf("limit %v, delay %v: got %#v, %v, %v; want retry after %v, %v",
+				test.limit, test.delay, result, err, store.retried, test.want, test.err)
+		}
+	}
+}
+
+func TestNewRejectsInvalidRetryLimit(t *testing.T) {
+	t.Parallel()
+
+	for _, limit := range []time.Duration{-1, time.Minute - 1, time.Hour + 1} {
+		_, err := relay.New(&recordingStore{}, &recordingPublisher{}, relay.Config{
+			Owner: "publisher", MaxRetryDelay: limit,
+		})
+		if !errors.Is(err, relay.ErrInvalidConfig) {
+			t.Errorf("retry limit %v: got %v, want invalid config", limit, err)
+		}
+	}
+}
+
 func TestRunOnceContainsInvalidFailurePolicies(t *testing.T) {
 	t.Parallel()
 

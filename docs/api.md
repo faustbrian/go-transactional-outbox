@@ -46,7 +46,7 @@ summarizes ownership and side effects that are easy to misuse.
 - `ExtendLease`, `MarkDelivered`, `Retry`, `DeadLetter`, `ReleaseLease`: mutate
   only a still-leased record with the matching token. Oversized IDs and tokens
   fail with `ErrValueOutsideBounds` before SQL execution.
-- `Retry`: accepts a zero-to-one-minute duration, not an absolute timestamp;
+- `Retry`: accepts a delay from zero through `StoreConfig.MaxRetryDelay`;
   PostgreSQL adds it to `clock_timestamp()`. Invalid direct-call delays return
   `ErrInvalidRetryDelay`.
 - `Retry` and `DeadLetter` persist only the bounded diagnostic
@@ -106,7 +106,14 @@ summarizes ownership and side effects that are easy to misuse.
 - `ErrClassifierPanic`, `ErrInvalidErrorClass`, `ErrBackoffPanic`, and
   `ErrInvalidBackoff`: payload-safe policy failures that select a bounded
   transient retry; persistence can still fail to schedule it. Custom retry
-  delays are clamped to the package's one-minute maximum.
+  delays are clamped to `Config.MaxRetryDelay`.
+- Set `relay.Config.MaxRetryDelay` and `postgres.StoreConfig.MaxRetryDelay`
+  to the same ceiling. Zero selects one minute. Explicit limits must be
+  between one minute and one hour inclusive. For a fixed 90-second retry,
+  set both limits to 90 seconds and return 90 seconds from `Backoff`.
+  The built-in jitter still caps at one minute. PostgreSQL truncates delays
+  to whole microseconds. A store with a lower limit rejects longer delays
+  rather than silently shortening them, leaving the lease to expire.
 - `ErrClaimBatchOverflow`: a Store violated its contract by returning more
   claims than requested. The relay reports the claimed count and does not
   allocate a worker queue for or publish the oversized response; leases recover
