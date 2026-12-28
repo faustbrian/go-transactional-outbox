@@ -8,6 +8,8 @@ publisher contracts are public compatibility surfaces.
 
 ## Unreleased
 
+## 2.5.0 - 2026-12-28
+
 ### Added
 
 - Use `relay.Relay.RunWithPolicy` to pause after a failed claim or a

@@ -20,8 +20,8 @@ duty.
 ## Adoption entry points
 
 The root module is `github.com/faustbrian/go-transactional-outbox/v2` (stable).
-It requires Go 1.27.0. Pin the `v2.4.0` root tag
-with `go get github.com/faustbrian/go-transactional-outbox/v2@v2.4.0`.
+It requires Go 1.27.0. Pin the `v2.5.0` root tag
+with `go get github.com/faustbrian/go-transactional-outbox/v2@v2.5.0`.
 Install only the modules your application imports; nested module status and
 migration boundaries remain documented separately.
 
