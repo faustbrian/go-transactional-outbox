@@ -243,24 +243,41 @@ func containClockPanic(clock func() time.Time) func() time.Time {
 // Run polls until cancellation. Full batches are followed immediately to
 // drain backlog; partial batches wait through the injected polling function.
 func (relay *Relay) Run(ctx context.Context) error {
-	for {
-		if ctx.Err() != nil {
-			return nil
-		}
-		result, err := relay.RunOnce(ctx)
-		switch err {
-		case nil:
-		default:
+	return relay.RunWithPolicy(ctx, nil)
+}
+
+// PollPolicy chooses the delay before the next claim after a completed RunOnce.
+// A zero delay polls immediately. Return an error to stop; a negative delay
+// stops with ErrInvalidConfig. Continuing after an error may duplicate an
+// accepted publication whose settlement failed. The policy does not settle
+// leases or change a message's durable retry time.
+type PollPolicy func(Result, error) (time.Duration, error)
+
+// RunWithPolicy polls like Run, but lets the caller choose whether and when
+// to repoll from each cycle's partial result and error. Nil keeps Run's
+// fail-fast behavior. A non-nil policy runs synchronously, must return promptly
+// and must not panic. Cancellation skips further polling; Wait errors stop
+// the loop without another policy call.
+func (relay *Relay) RunWithPolicy(ctx context.Context, policy PollPolicy) error {
+	if policy == nil {
+		policy = relay.nextPoll
+	}
+	for ctx.Err() == nil {
+		result, cycleErr := relay.RunOnce(ctx)
+		delay, err := policy(result, cycleErr)
+		if err != nil {
 			return err
 		}
 		if ctx.Err() != nil {
 			return nil
 		}
-		switch relay.config.BatchSize - result.Claimed {
-		case 0:
+		switch {
+		case delay < 0:
+			return ErrInvalidConfig
+		case delay == 0:
 			continue
 		}
-		err = relay.config.Wait(ctx, relay.config.PollInterval)
+		err = relay.config.Wait(ctx, delay)
 		switch err {
 		case nil:
 		default:
@@ -271,6 +288,17 @@ func (relay *Relay) Run(ctx context.Context) error {
 			return fmt.Errorf("outbox/relay: wait for poll: %w", err)
 		}
 	}
+	return nil
+}
+
+func (relay *Relay) nextPoll(result Result, err error) (time.Duration, error) {
+	if err != nil {
+		return 0, err
+	}
+	if result.Claimed == relay.config.BatchSize {
+		return 0, nil
+	}
+	return relay.config.PollInterval, nil
 }
 
 // RunOnce claims at most one batch and drains it with bounded worker
