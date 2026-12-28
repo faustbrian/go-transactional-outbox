@@ -21,6 +21,7 @@ const (
 	defaultMaxAdminBatch      = 100
 	defaultMaxLeaseDuration   = 5 * time.Minute
 	maximumStoreBatch         = 1000
+	maximumClaimAttempts      = 10_000
 	maximumLeaseDuration      = 24 * time.Hour
 	defaultMaxRetryDelay      = time.Minute
 	transactionCleanupTimeout = 5 * time.Second
@@ -94,6 +95,11 @@ type StoreConfig struct {
 	Table string
 	// MaxClaimBatch Claim admission ceiling, default 100 and maximum 1000.
 	MaxClaimBatch int
+	// MaxClaimAttempts optionally caps total acquisitions per message, including
+	// crashes and releases. Zero preserves unrestricted reclaim. With 1–10000,
+	// Claim dead-letters due messages already at the limit instead of leasing them.
+	// Use the same policy for all claimers of this table.
+	MaxClaimAttempts int
 	// MaxAdminBatch Administrative batch ceiling, default 100 and maximum 1000.
 	MaxAdminBatch int
 	// MaxLeaseDuration Positive lease ceiling, default five minutes and maximum 24 hours. SQL durations truncate to microseconds.
@@ -306,6 +312,7 @@ type Store struct {
 	table               string
 	auditTable          string
 	maxClaimBatch       int
+	maxClaimAttempts    int
 	maxAdminBatch       int
 	maxLeaseDuration    time.Duration
 	maxRetryDelay       time.Duration
@@ -389,6 +396,9 @@ func newStore(pool database, config StoreConfig) (*Store, error) {
 	case config.MaxClaimBatch > maximumStoreBatch:
 		return nil, ErrInvalidClaimLimit
 	}
+	if config.MaxClaimAttempts < 0 || config.MaxClaimAttempts > maximumClaimAttempts {
+		return nil, fmt.Errorf("outbox/postgres: maximum claim attempts: %w", ErrValueOutsideBounds)
+	}
 	switch {
 	case config.MaxAdminBatch < 0:
 		return nil, ErrInvalidAdminLimit
@@ -424,6 +434,7 @@ func newStore(pool database, config StoreConfig) (*Store, error) {
 		table:               sanitizeTable(config.Schema, config.Table),
 		auditTable:          sanitizeTable(config.Schema, "outbox_replay_audit"),
 		maxClaimBatch:       config.MaxClaimBatch,
+		maxClaimAttempts:    config.MaxClaimAttempts,
 		maxAdminBatch:       config.MaxAdminBatch,
 		maxLeaseDuration:    config.MaxLeaseDuration,
 		maxRetryDelay:       config.MaxRetryDelay,
@@ -498,6 +509,9 @@ LIMIT $4`, s.table)
 // with SKIP LOCKED avoid selecting concurrently locked candidates. Expired
 // claims may be reclaimed while an old publisher still runs. Attempts increment
 // on acquisition (saturating at 10000), and one generated token covers the batch.
+// With MaxClaimAttempts set, eligible exhausted rows use a batch slot but
+// become dead without a new lease. An empty result need not mean an empty table.
+// A serialized successor can become eligible on a subsequent call.
 // Token generators must not reuse lease generations; transitions fence ID/token.
 // Scoped serialization blocks later nonterminal rows, including future schedules;
 // it is not broker/consumer ordering. Returned row order is unspecified.
@@ -532,9 +546,30 @@ func (s *Store) Claim(ctx context.Context, request ClaimRequest) ([]Claim, error
 		return nil, fmt.Errorf("outbox/postgres: generated lease token: %w", ErrValueOutsideBounds)
 	}
 
+	args := []any{request.Limit, request.Owner, leaseToken, request.LeaseDuration.Microseconds()}
+
+	// Keep the default claim path usable by roles without dead-letter privileges.
+	var retire, admissible string
+	if s.maxClaimAttempts > 0 {
+		args = append(args, s.maxClaimAttempts)
+		retire = fmt.Sprintf(`, exhausted AS (
+    UPDATE %s AS messages
+    SET state = 'dead',
+        lease_owner = NULL,
+        lease_token = NULL,
+        leased_until = NULL,
+        dead_lettered_at = clock_timestamp(),
+        last_error = 'claim attempts exhausted',
+        updated_at = clock_timestamp()
+    FROM candidates
+    WHERE messages.id = candidates.id AND candidates.prior_attempts >= $5
+)`, s.table)
+		admissible = " AND candidates.prior_attempts < $5"
+	}
+
 	query := fmt.Sprintf(`
 WITH candidates AS (
-    SELECT id
+    SELECT id, attempts AS prior_attempts
     FROM %s AS messages
     WHERE ((state = 'pending' AND available_at <= clock_timestamp())
        OR (state = 'leased' AND leased_until <= clock_timestamp()))
@@ -542,7 +577,7 @@ WITH candidates AS (
     ORDER BY available_at, created_at, id
     FOR UPDATE SKIP LOCKED
     LIMIT $1
-)
+)%s
 UPDATE %s AS messages
 SET state = 'leased',
     lease_owner = $2,
@@ -551,14 +586,14 @@ SET state = 'leased',
     attempts = LEAST(attempts + 1, 10000),
     updated_at = clock_timestamp()
 FROM candidates
-WHERE messages.id = candidates.id
+WHERE messages.id = candidates.id%s
 RETURNING messages.id, messages.topic, messages.payload,
           messages.payload_version, messages.metadata, messages.ordering_key,
           messages.idempotency_key, messages.attempts,
           messages.available_at, messages.created_at, messages.lease_owner,
-          messages.lease_token, messages.leased_until`, s.table, serializationPredicate, s.table)
+          messages.lease_token, messages.leased_until`, s.table, serializationPredicate, retire, s.table, admissible)
 
-	rows, err := s.pool.Query(ctx, query, request.Limit, request.Owner, leaseToken, request.LeaseDuration.Microseconds())
+	rows, err := s.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("outbox/postgres: claim messages: %w", err)
 	}

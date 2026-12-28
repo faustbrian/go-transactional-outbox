@@ -8,6 +8,13 @@ publisher contracts are public compatibility surfaces.
 
 ## Unreleased
 
+### Added
+
+- Set `postgres.StoreConfig.MaxClaimAttempts` to cap lease acquisitions even
+  when a worker crashes before reporting the result. The next eligible claim
+  dead-letters exhausted messages without publishing them again. Zero keeps
+  the existing reclaim behavior. No database migration is needed.
+
 ## 2.2.0 - 2026-12-28
 
 ### Added

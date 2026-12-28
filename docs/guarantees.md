@@ -58,6 +58,11 @@ eventually expires and another relay can publish the envelope again. The
 library cannot distinguish that case from publisher failure without a
 distributed transaction, which is intentionally out of scope.
 
+With the optional PostgreSQL claim limit, the last lease can expire before
+the publisher sees the message or after it accepts it. The next eligible
+claim dead-letters the row in either case. A dead row is not evidence that
+the publisher rejected the message. Check the destination before replay.
+
 The PostgreSQL integration suite injects that exact delivered-update failure,
 asserts the accepted row remains leased, expires it, and proves a second relay
 publishes it again before marking it delivered.
