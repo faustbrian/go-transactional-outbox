@@ -46,8 +46,43 @@ The encoded task has a fixed field order and deterministic map encoding.
 
 Relay attempt counters and timestamps are not task identity and are excluded,
 so a retry produces the same bytes. Queue operational metadata also receives
-the task ID, event name, content type, and decimal schema version. The adapter
-does not set any queue retry, timeout, or scheduling option.
+the task ID, event name, content type, and decimal schema version. The canonical
+path does not set any queue retry, timeout, or scheduling option.
+
+## Existing worker payloads
+
+Use `PublishJob` when an existing worker expects application bytes rather
+than an outbox `Task`. Pick one contract for each route. Do not retry a
+failed publish by switching formats. If the relay supplies an envelope,
+the application's publisher translates the envelope into a job before calling
+this method. The app still selects its schema, handler and retry policy.
+
+```go
+options := job.AllowOption{
+    RetryCount: job.Int64(0),
+    Timeout:    job.Time(25 * time.Second),
+    Metadata: &job.Metadata{
+        OriginalID: envelope.ID,
+        JobType:    envelope.Topic,
+    },
+}
+return publisher.PublishJob(ctx, envelope.Payload, options)
+```
+
+The worker gets the original bytes, not a marshalled `Task`. Supply a
+nonblank `Metadata.OriginalID` that stays the same on redelivery. The queue
+does not deduplicate it. The adapter preserves explicit options and leaves
+omitted ones to go-queue. Treat the inputs as read-only until return. The
+producer receives a snapshot, including the enqueue time and metadata maps.
+
+Both the content and task byte limits apply to the unwrapped body. The
+identity limit applies to operational identity strings and map keys.
+Tags, correlation and trace context share the entry and byte limits.
+The first-party job metadata and encoded message limits also apply. An
+oversized native message has no producer call, as does an invalid policy.
+No message is retained by the adapter. Callback failures use the same
+classification and panic containment as `Publish`; neither operation can
+interrupt a producer already inside `Queue`.
 
 ## Bounds and unsupported values
 
@@ -141,7 +176,8 @@ called, enqueue happens immediately according to the selected backend.
 
 - `New(queue, options...)` validates a caller-owned synchronous queue.
 - `WithLimits(limits)` configures publication bounds.
-- `Task` is the versioned consumer payload.
+- `Task` is the versioned consumer payload for `Publish`.
+- `PublishJob(ctx, body, options)` sends application bytes and job policy without a task wrapper.
 - `OutcomeOf(err)` exposes acceptance and retry disposition.
 - `ClassifyError(err)` plugs into `relay.Config.ClassifyError`.
 

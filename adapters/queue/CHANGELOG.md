@@ -4,6 +4,12 @@ All notable changes to this module are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Use `Publisher.PublishJob` to send an existing worker payload with its
+  original queue metadata and execution policy. The default `Publish` method
+  still produces the same JSON task. No worker migration is required.
+
 ### Changed
 
 - List every `reflect.Kind` and management classification explicitly in
