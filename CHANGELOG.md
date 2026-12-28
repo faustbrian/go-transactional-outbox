@@ -10,6 +10,10 @@ publisher contracts are public compatibility surfaces.
 
 ### Added
 
+- Use `relay.Relay.RunWithPolicy` to pause after a failed claim or a
+  durably retried publication without building a separate polling loop.
+  Existing `Run` calls still stop on errors and drain full batches immediately.
+
 - PostgreSQL publishers can now claim and settle work with permission
   to execute six functions instead of direct access to the message table.
   Existing stores still use direct SQL. No functions are installed at startup.

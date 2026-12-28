@@ -104,6 +104,14 @@ summarizes ownership and side effects that are easy to misuse.
   cleanup, and ordering configuration.
 - `RunOnce`: claims and drains one bounded batch.
 - `Run`: polls until cancellation and immediately repolls full batches.
+- `RunWithPolicy`: passes each `RunOnce` result and error to a `PollPolicy`.
+  Return a positive duration to wait through `Config.Wait`, zero to repoll
+  immediately, or an error to stop. A negative duration without an error
+  stops with `ErrInvalidConfig`. A nil policy preserves `Run` behavior. The policy
+  runs after the batch drains, even when cancellation arrived during a
+  claim. It must return promptly and must not panic. Wait errors are final
+  unless the context was canceled. Treat a failed settlement as ambiguous:
+  delaying the next poll neither rolls back a publish nor changes a lease.
 - `Readiness`: checks writable-primary PostgreSQL status and, when the
   publisher implements
   `Health(context.Context) error`, publisher connectivity. It joins failures
