@@ -8,6 +8,12 @@ publisher contracts are public compatibility surfaces.
 
 ## Unreleased
 
+### Added
+
+- PostgreSQL publishers can now claim and settle work with permission
+  to execute six functions instead of direct access to the message table.
+  Existing stores still use direct SQL. No functions are installed at startup.
+
 ## 2.4.0 - 2026-12-28
 
 ### Added
