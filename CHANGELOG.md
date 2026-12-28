@@ -8,6 +8,12 @@ publisher contracts are public compatibility surfaces.
 
 ## Unreleased
 
+### Added
+
+- Use `relay.Relay.RunWithPolicy` to pause after a failed claim or a
+  durably retried publication without building a separate polling loop.
+  Existing `Run` calls still stop on errors and drain full batches immediately.
+
 ## 2.4.0 - 2026-12-28
 
 ### Added
