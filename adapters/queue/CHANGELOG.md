@@ -4,6 +4,8 @@ All notable changes to this module are documented here.
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-28
+
 ### Added
 
 - Use `Publisher.PublishJob` to send an existing worker payload with its

@@ -8,6 +8,8 @@ publisher contracts are public compatibility surfaces.
 
 ## Unreleased
 
+## 2.2.0 - 2026-12-28
+
 ### Added
 
 - Set `MaxRetryDelay` on both the relay and PostgreSQL store to allow
