@@ -324,7 +324,7 @@ func (archive DeadArchiveFunc) ArchiveDead(ctx context.Context, messages []DeadM
 // lifetime remain caller-owned; database response errors may leave committed
 // transitions ambiguous, not necessarily rolled back.
 type Store struct {
-	failureCodes        []FailureCode
+	failureCodes        []error
 	pool                database
 	table               string
 	auditTable          string
@@ -446,14 +446,16 @@ func newStore(pool database, config StoreConfig) (*Store, error) {
 	}
 	config.Clock = containClockPanic(config.Clock)
 
-	for _, code := range config.FailureCodes {
+	failureCodes := make([]error, len(config.FailureCodes))
+	for i, code := range config.FailureCodes {
 		if !failureCodePattern.MatchString(string(code)) {
 			return nil, fmt.Errorf("outbox/postgres: failure code: %w", ErrValueOutsideBounds)
 		}
+		failureCodes[i] = code
 	}
 
 	return &Store{
-		failureCodes:        slices.Clone(config.FailureCodes),
+		failureCodes:        failureCodes,
 		pool:                pool,
 		table:               sanitizeTable(config.Schema, config.Table),
 		auditTable:          sanitizeTable(config.Schema, "outbox_replay_audit"),
@@ -1275,8 +1277,8 @@ func (s *Store) errorText(cause error) string {
 	}
 
 	// Never call a publisher's formatting, matching or unwrapping methods.
-	if code, ok := cause.(FailureCode); ok && slices.Contains(s.failureCodes, code) {
-		return string(code)
+	if index := slices.Index(s.failureCodes, cause); index >= 0 {
+		return s.failureCodes[index].Error()
 	}
 
 	return "operation failed"

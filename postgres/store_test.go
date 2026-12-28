@@ -889,7 +889,7 @@ func TestFailureCodesAreExplicitAndBounded(t *testing.T) {
 	}
 }
 
-type unprintableFailure struct{}
+type unprintableFailure []byte
 
 func (unprintableFailure) Error() string { panic("must not format a publisher error") }
 
