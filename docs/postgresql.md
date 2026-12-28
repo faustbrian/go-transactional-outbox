@@ -161,3 +161,77 @@ relays against replicas or read-only sessions.
 Pool sizing must account for relay worker concurrency, application
 transactions, and administrative operations. Workers publish outside a
 database transaction; leases bound recovery if publication stalls.
+
+## Publish with function grants only
+
+Use this route when a publisher must not read or update the message table
+directly. The publication role can still read every job it claims, extend
+leases and decide outcomes. Only give these operations to a trusted relay.
+The application that accepts jobs keeps its existing transaction and grants.
+
+1. Choose a trusted schema, a trusted table owner and a table using the
+   outbox schema. Keep the owner separate from the publisher. Use simple
+   lowercase identifiers (letters, digits and underscores, not starting
+   with a digit). The table name can be at most 55 bytes.
+2. Generate SQL with `postgres.RelayFunctions(config)`. Review and install the
+   complete output as one transaction owned by the migration role. Each
+   function fixes its search path and revokes public execution. Do not grant
+   default execution to other roles. Keep the schema and referenced objects
+   writable only by trusted owners.
+3. Grant the publisher schema usage and execution of just the six functions.
+   For a table named `jobs`, the names are `jobs_claim`, `jobs_extend`,
+   `jobs_deliver`, `jobs_retry`, `jobs_dead` and `jobs_release`.
+4. Call `postgres.NewFunctionStore(pool, config)` and pass the store to the
+   relay. Only unordered claims are supported. Other operations such as
+   administrative replay, backlog and inspection still require separate
+   permissions. Use a separate administrative connection for those tasks.
+
+Use the same settings for installation and runtime. The claim budget and
+batch, lease and retry ceilings are captured when generating the functions,
+as are the public diagnostic labels. A larger client limit cannot raise a
+database limit. Stop publishers before changing these settings. Replace the
+six signatures in one migration transaction, reapply the grants and test
+with the intended runtime role before resuming. No message is moved by the
+installation. Leases and pending retries survive removing the functions.
+
+### Cost of the function boundary
+
+I compared the six calls above to the same direct store on PostgreSQL 18.3
+in a disposable local container. Both used the same role for timing to
+isolate the extra call. Authorization was checked separately as an
+execute-only role. The standard table had 24,000 jobs (768-byte payloads,
+22,800 delivered, 800 scheduled an hour ahead, 400 due), the standard
+indexes and fresh statistics. This is a single warm connection with no
+other workers, not a production throughput estimate.
+
+| Operation | Direct median | Function median | Direct / function shared hits |
+| --- | ---: | ---: | ---: |
+| Claim one | 73 µs | 150 µs | 20 / 38 |
+| Extend | 67 µs | 84 µs | 17 / 18 |
+| Deliver | 62 µs | 70 µs | 14 / 15 |
+| Retry | 70 µs | 74 µs | 15 / 15 |
+| Dead letter | 62 µs | 72 µs | 14 / 14 |
+| Release | 65 µs | 75 µs | 15 / 15 |
+
+To reproduce, use the direct and function stores with a claim cap of 100
+and one registered failure code. Capture their pgx statements and replay
+them as prepared EXPLAIN (ANALYZE, BUFFERS, TIMING OFF) calls with the same
+parameters, rolling each transaction back. Alternate the order for 14
+pairs per operation and discard the first two pairs. Compare execution
+time only, excluding planning and network latency.
+
+The claim binds a batch of one, owner and token as text and a 60-second
+lease in bigint microseconds. The direct statement binds the batch as
+bigint and the cap as integer. The function takes an integer batch and
+fixes the cap at installation. Settlement uses text ID and token, with
+bigint microseconds for extensions and retries and a text failure code
+for retries and dead letters. Each transition matched one row. Updates
+without RETURNING emit zero result rows; their function calls return one.
+
+The outer Function Scan hides its inner access path. Nested plans from
+auto_explain showed the claim index and fenced row lookups, not sequential
+scans. Neither route needed physical reads in measured samples. The claim
+paid the largest overhead (77 µs median) for the function call and its
+separate execution context. Use the direct store when table access is
+appropriate. Measure again with real backlog, overdue leases and competing
+workers before sizing production.

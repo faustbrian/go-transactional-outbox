@@ -324,6 +324,7 @@ func (archive DeadArchiveFunc) ArchiveDead(ctx context.Context, messages []DeadM
 // lifetime remain caller-owned; database response errors may leave committed
 // transitions ambiguous, not necessarily rolled back.
 type Store struct {
+	calls               *relayCalls
 	failureCodes        []error
 	pool                database
 	table               string
@@ -556,6 +557,9 @@ func (s *Store) Claim(ctx context.Context, request ClaimRequest) ([]Claim, error
 	if request.LeaseDuration <= 0 || request.LeaseDuration > s.maxLeaseDuration {
 		return nil, ErrInvalidLeaseDuration
 	}
+	if s.calls != nil && request.Serialization != SerializeNone {
+		return nil, ErrInvalidSerialization
+	}
 	serializationPredicate, err := s.serializationPredicate(request.Serialization)
 	if err != nil {
 		return nil, err
@@ -574,10 +578,26 @@ func (s *Store) Claim(ctx context.Context, request ClaimRequest) ([]Claim, error
 
 	args := []any{request.Limit, request.Owner, leaseToken, request.LeaseDuration.Microseconds()}
 
+	if s.calls == nil && s.maxClaimAttempts > 0 {
+		args = append(args, s.maxClaimAttempts)
+	}
+	query := s.claimSQL(serializationPredicate, "$1", "$5")
+	rows, err := s.pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("outbox/postgres: claim messages: %w", err)
+	}
+	defer rows.Close()
+
+	return scanClaims(rows, request.Limit)
+}
+
+func (s *Store) claimSQL(serializationPredicate, limit, ceiling string) string {
+	if s.calls != nil {
+		return s.calls.claim
+	}
 	// Keep the default claim path usable by roles without dead-letter privileges.
 	var retire, admissible string
 	if s.maxClaimAttempts > 0 {
-		args = append(args, s.maxClaimAttempts)
 		retire = fmt.Sprintf(`, exhausted AS (
     UPDATE %s AS messages
     SET state = 'dead',
@@ -588,12 +608,12 @@ func (s *Store) Claim(ctx context.Context, request ClaimRequest) ([]Claim, error
         last_error = 'claim attempts exhausted',
         updated_at = clock_timestamp()
     FROM candidates
-    WHERE messages.id = candidates.id AND candidates.prior_attempts >= $5
-)`, s.table)
-		admissible = " AND candidates.prior_attempts < $5"
+    WHERE messages.id = candidates.id AND candidates.prior_attempts >= %s
+)`, s.table, ceiling)
+		admissible = " AND candidates.prior_attempts < " + ceiling
 	}
 
-	query := fmt.Sprintf(`
+	return fmt.Sprintf(`
 WITH candidates AS (
     SELECT id, attempts AS prior_attempts
     FROM %s AS messages
@@ -602,7 +622,7 @@ WITH candidates AS (
     %s
     ORDER BY available_at, created_at, id
     FOR UPDATE SKIP LOCKED
-    LIMIT $1
+    LIMIT %s
 )%s
 UPDATE %s AS messages
 SET state = 'leased',
@@ -617,15 +637,7 @@ RETURNING messages.id, messages.topic, messages.payload,
           messages.payload_version, messages.metadata, messages.ordering_key,
           messages.idempotency_key, messages.attempts,
           messages.available_at, messages.created_at, messages.lease_owner,
-          messages.lease_token, messages.leased_until`, s.table, serializationPredicate, retire, s.table, admissible)
-
-	rows, err := s.pool.Query(ctx, query, args...)
-	if err != nil {
-		return nil, fmt.Errorf("outbox/postgres: claim messages: %w", err)
-	}
-	defer rows.Close()
-
-	return scanClaims(rows, request.Limit)
+          messages.lease_token, messages.leased_until`, s.table, serializationPredicate, limit, retire, s.table, admissible)
 }
 
 func (s *Store) serializationPredicate(mode SerializationMode) (string, error) {
@@ -693,7 +705,16 @@ func (s *Store) MarkDelivered(ctx context.Context, lease LeaseRef) error {
 	if err := validateLeaseRef(lease); err != nil {
 		return err
 	}
-	query := fmt.Sprintf(`
+	query := s.deliverSQL()
+
+	return s.execLeaseUpdate(ctx, "mark delivered", query, lease.ID, lease.Token)
+}
+
+func (s *Store) deliverSQL() string {
+	if s.calls != nil {
+		return s.calls.deliver
+	}
+	return fmt.Sprintf(`
 WITH locked AS MATERIALIZED (
     SELECT id, leased_until FROM %s
     WHERE id = $1 AND state = 'leased' AND lease_token = $2
@@ -709,8 +730,6 @@ SET state = 'delivered',
     updated_at = clock_timestamp()
 FROM locked
 WHERE message.id = locked.id AND locked.leased_until > clock_timestamp()`, s.table, s.table)
-
-	return s.execLeaseUpdate(ctx, "mark delivered", query, lease.ID, lease.Token)
 }
 
 // ExtendLease sets a new deadline relative to PostgreSQL time after checking
@@ -724,18 +743,7 @@ func (s *Store) ExtendLease(ctx context.Context, lease LeaseRef, duration time.D
 		return time.Time{}, err
 	}
 
-	query := fmt.Sprintf(`
-WITH locked AS MATERIALIZED (
-    SELECT id, leased_until FROM %s
-    WHERE id = $1 AND state = 'leased' AND lease_token = $2
-    FOR UPDATE
-)
-UPDATE %s AS message
-SET leased_until = clock_timestamp() + ($3::bigint * interval '1 microsecond'),
-    updated_at = clock_timestamp()
-FROM locked
-WHERE message.id = locked.id AND locked.leased_until > clock_timestamp()
-RETURNING message.leased_until`, s.table, s.table)
+	query := s.extendSQL("")
 	var leasedUntil time.Time
 	if err := s.pool.QueryRow(ctx, query, lease.ID, lease.Token, duration.Microseconds()).Scan(&leasedUntil); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -748,6 +756,24 @@ RETURNING message.leased_until`, s.table, s.table)
 	return leasedUntil, nil
 }
 
+func (s *Store) extendSQL(limit string) string {
+	if s.calls != nil {
+		return s.calls.extend
+	}
+	return fmt.Sprintf(`
+WITH locked AS MATERIALIZED (
+    SELECT id, leased_until FROM %s
+    WHERE id = $1 AND state = 'leased' AND lease_token = $2
+    FOR UPDATE
+)
+UPDATE %s AS message
+SET leased_until = clock_timestamp() + ($3::bigint * interval '1 microsecond'),
+    updated_at = clock_timestamp()
+FROM locked
+WHERE message.id = locked.id AND locked.leased_until > clock_timestamp()%s
+RETURNING message.leased_until`, s.table, s.table, limit)
+}
+
 // Retry releases a lease and schedules the next eligible claim time.
 func (s *Store) Retry(ctx context.Context, lease LeaseRef, delay time.Duration, cause error) error {
 	if delay < 0 || delay > s.maxRetryDelay {
@@ -756,7 +782,17 @@ func (s *Store) Retry(ctx context.Context, lease LeaseRef, delay time.Duration, 
 	if err := validateLeaseRef(lease); err != nil {
 		return err
 	}
-	query := fmt.Sprintf(`
+	query := s.retrySQL()
+
+	return s.execLeaseUpdate(ctx, "schedule retry", query,
+		lease.ID, lease.Token, delay.Microseconds(), s.errorText(cause))
+}
+
+func (s *Store) retrySQL() string {
+	if s.calls != nil {
+		return s.calls.retry
+	}
+	return fmt.Sprintf(`
 WITH locked AS MATERIALIZED (
     SELECT id, leased_until FROM %s
     WHERE id = $1 AND state = 'leased' AND lease_token = $2
@@ -772,9 +808,6 @@ SET state = 'pending',
     updated_at = clock_timestamp()
 FROM locked
 WHERE message.id = locked.id AND locked.leased_until > clock_timestamp()`, s.table, s.table)
-
-	return s.execLeaseUpdate(ctx, "schedule retry", query,
-		lease.ID, lease.Token, delay.Microseconds(), s.errorText(cause))
 }
 
 // DeadLetter moves a leased record to its terminal failure state.
@@ -782,7 +815,16 @@ func (s *Store) DeadLetter(ctx context.Context, lease LeaseRef, cause error) err
 	if err := validateLeaseRef(lease); err != nil {
 		return err
 	}
-	query := fmt.Sprintf(`
+	query := s.deadSQL()
+
+	return s.execLeaseUpdate(ctx, "dead letter", query, lease.ID, lease.Token, s.errorText(cause))
+}
+
+func (s *Store) deadSQL() string {
+	if s.calls != nil {
+		return s.calls.dead
+	}
+	return fmt.Sprintf(`
 WITH locked AS MATERIALIZED (
     SELECT id, leased_until FROM %s
     WHERE id = $1 AND state = 'leased' AND lease_token = $2
@@ -798,8 +840,6 @@ SET state = 'dead',
     updated_at = clock_timestamp()
 FROM locked
 WHERE message.id = locked.id AND locked.leased_until > clock_timestamp()`, s.table, s.table)
-
-	return s.execLeaseUpdate(ctx, "dead letter", query, lease.ID, lease.Token, s.errorText(cause))
 }
 
 // ReleaseLease makes a currently owned claim immediately available. It is
@@ -808,7 +848,16 @@ func (s *Store) ReleaseLease(ctx context.Context, lease LeaseRef) error {
 	if err := validateLeaseRef(lease); err != nil {
 		return err
 	}
-	query := fmt.Sprintf(`
+	query := s.releaseSQL()
+
+	return s.execLeaseUpdate(ctx, "release lease", query, lease.ID, lease.Token)
+}
+
+func (s *Store) releaseSQL() string {
+	if s.calls != nil {
+		return s.calls.release
+	}
+	return fmt.Sprintf(`
 WITH locked AS MATERIALIZED (
     SELECT id, leased_until FROM %s
     WHERE id = $1 AND state = 'leased' AND lease_token = $2
@@ -823,8 +872,6 @@ SET state = 'pending',
     updated_at = clock_timestamp()
 FROM locked
 WHERE message.id = locked.id AND locked.leased_until > clock_timestamp()`, s.table, s.table)
-
-	return s.execLeaseUpdate(ctx, "release lease", query, lease.ID, lease.Token)
 }
 
 // Replay atomically resets the selected terminal records and writes one audit

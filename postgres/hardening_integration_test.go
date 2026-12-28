@@ -67,6 +67,10 @@ func TestHardeningPersistenceContracts(t *testing.T) {
 		t.Fatalf("create writer: %v", err)
 	}
 
+	t.Run("settles through execute-only functions", func(t *testing.T) {
+		testExecuteOnlyStore(t, ctx, pool)
+	})
+
 	t.Run("fences expired leases before replacement", func(t *testing.T) {
 		testLeaseExpiryFencing(t, ctx, pool)
 	})
