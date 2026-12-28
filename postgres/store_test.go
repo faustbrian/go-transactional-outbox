@@ -862,6 +862,37 @@ func TestStorePreservesPoolFailures(t *testing.T) {
 	}
 }
 
+func TestFailureCodesAreExplicitAndBounded(t *testing.T) {
+	t.Parallel()
+	pool := &pgxpool.Pool{}
+	for _, code := range []FailureCode{"", "_hidden", "12", "Mixed", "private text", "first\n", "denied\x00", FailureCode(strings.Repeat("x", 64))} {
+		_, err := NewStore(pool, StoreConfig{FailureCodes: []FailureCode{code}})
+		if !errors.Is(err, ErrValueOutsideBounds) {
+			t.Errorf("invalid code %q: %v", code, err)
+		}
+	}
+	const capacity FailureCode = "capacity_2"
+	longest := FailureCode(strings.Repeat("a", 63))
+	store, err := NewStore(pool, StoreConfig{FailureCodes: []FailureCode{capacity, longest}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if capacity.Error() != "capacity_2" || store.errorText(capacity) != "capacity_2" || store.errorText(longest) != string(longest) {
+		t.Fatal("registered code was lost")
+	}
+	defaults, err := NewStore(pool, StoreConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if defaults.errorText(capacity) != "operation failed" || store.errorText(nil) != "" || store.errorText(unprintableFailure{}) != "operation failed" {
+		t.Fatal("store failed to contain untrusted causes")
+	}
+}
+
+type unprintableFailure struct{}
+
+func (unprintableFailure) Error() string { panic("must not format a publisher error") }
+
 func TestLeaseTokenAndErrorTextHelpers(t *testing.T) {
 	t.Parallel()
 
@@ -876,7 +907,8 @@ func TestLeaseTokenAndErrorTextHelpers(t *testing.T) {
 	if token, err := randomLeaseToken(); err != nil || len(token) != 32 {
 		t.Fatalf("random token/error = %q/%v", token, err)
 	}
-	if errorText(nil) != "" || errorText(readErr) != "operation failed" {
+	store := &Store{}
+	if store.errorText(nil) != "" || store.errorText(readErr) != "operation failed" {
 		t.Fatal("error text did not redact arbitrary failure details")
 	}
 }

@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
+	"slices"
 	"time"
 
 	"github.com/faustbrian/go-transactional-outbox/v2"
@@ -87,8 +89,22 @@ const (
 	SerializeByTopic
 )
 
+// FailureCode is a stable, public diagnostic, not a publisher's raw error.
+// Return it directly from the publisher after classifying the original failure.
+// A store only persists codes explicitly registered in StoreConfig.FailureCodes.
+type FailureCode string
+
+// Error returns the public diagnostic.
+func (code FailureCode) Error() string { return string(code) }
+
+var failureCodePattern = regexp.MustCompile("^[a-z][a-z0-9_]{0,62}$")
+
 // StoreConfig bounds relay claims and selects the outbox table.
 type StoreConfig struct {
+	// FailureCodes lists public Retry and DeadLetter diagnostics copied at construction.
+	// Each must match ^[a-z][a-z0-9_]{0,62}$. Use fixed labels, never event data.
+	// Nil or empty keeps the default redaction of all non-nil causes.
+	FailureCodes []FailureCode
 	// Schema Quoted schema name; empty selects public. Replay audit uses outbox_replay_audit in this schema.
 	Schema string
 	// Table Quoted message table name; empty selects outbox_messages.
@@ -240,7 +256,7 @@ type MessageSummary struct {
 	DeliveredAt *time.Time
 	// DeadLetteredAt Optional terminal failure time.
 	DeadLetteredAt *time.Time
-	// LastError Optional stored diagnostic; this store writes fixed operation text, not arbitrary publisher causes.
+	// LastError Optional stored diagnostic; this store writes fixed labels, not arbitrary publisher causes.
 	LastError *string
 }
 
@@ -308,6 +324,7 @@ func (archive DeadArchiveFunc) ArchiveDead(ctx context.Context, messages []DeadM
 // lifetime remain caller-owned; database response errors may leave committed
 // transitions ambiguous, not necessarily rolled back.
 type Store struct {
+	failureCodes        []FailureCode
 	pool                database
 	table               string
 	auditTable          string
@@ -429,7 +446,14 @@ func newStore(pool database, config StoreConfig) (*Store, error) {
 	}
 	config.Clock = containClockPanic(config.Clock)
 
+	for _, code := range config.FailureCodes {
+		if !failureCodePattern.MatchString(string(code)) {
+			return nil, fmt.Errorf("outbox/postgres: failure code: %w", ErrValueOutsideBounds)
+		}
+	}
+
 	return &Store{
+		failureCodes:        slices.Clone(config.FailureCodes),
 		pool:                pool,
 		table:               sanitizeTable(config.Schema, config.Table),
 		auditTable:          sanitizeTable(config.Schema, "outbox_replay_audit"),
@@ -748,7 +772,7 @@ FROM locked
 WHERE message.id = locked.id AND locked.leased_until > clock_timestamp()`, s.table, s.table)
 
 	return s.execLeaseUpdate(ctx, "schedule retry", query,
-		lease.ID, lease.Token, delay.Microseconds(), errorText(cause))
+		lease.ID, lease.Token, delay.Microseconds(), s.errorText(cause))
 }
 
 // DeadLetter moves a leased record to its terminal failure state.
@@ -773,7 +797,7 @@ SET state = 'dead',
 FROM locked
 WHERE message.id = locked.id AND locked.leased_until > clock_timestamp()`, s.table, s.table)
 
-	return s.execLeaseUpdate(ctx, "dead letter", query, lease.ID, lease.Token, errorText(cause))
+	return s.execLeaseUpdate(ctx, "dead letter", query, lease.ID, lease.Token, s.errorText(cause))
 }
 
 // ReleaseLease makes a currently owned claim immediately available. It is
@@ -1245,9 +1269,14 @@ func validateLeaseRef(lease LeaseRef) error {
 	return nil
 }
 
-func errorText(cause error) string {
+func (s *Store) errorText(cause error) string {
 	if cause == nil {
 		return ""
+	}
+
+	// Never call a publisher's formatting, matching or unwrapping methods.
+	if code, ok := cause.(FailureCode); ok && slices.Contains(s.failureCodes, code) {
+		return string(code)
 	}
 
 	return "operation failed"

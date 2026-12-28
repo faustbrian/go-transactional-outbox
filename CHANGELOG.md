@@ -8,6 +8,18 @@ publisher contracts are public compatibility surfaces.
 
 ## Unreleased
 
+### Added
+
+- Register fixed public labels in `postgres.StoreConfig.FailureCodes` to
+  distinguish retry and dead-letter causes without storing publisher error
+  text. Return a matching `postgres.FailureCode` directly. By default all
+  non-nil causes are still redacted. No database migration is needed.
+
+### Changed
+
+- Use keyed `postgres.StoreConfig` literals when upgrading. Positional
+  literals need the new field.
+
 ## 2.3.0 - 2026-12-28
 
 ### Added
