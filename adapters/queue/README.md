@@ -31,6 +31,10 @@ worker, err := relay.New(store, publisher, relay.Config{
 
 The compiling examples in this module contain complete imports and setup.
 
+If a worker already consumes application bytes, use
+[`PublishJob`](docs/reference.md#existing-worker-payloads) to keep that format
+and the worker's retry policy. Keep using `Publish` for JSON task consumers.
+
 ## Guarantees and limitations
 
 The [complete guide](docs/reference.md) defines ownership, failure semantics,

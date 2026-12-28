@@ -245,11 +245,8 @@ func nilQueue(queue Queue) bool {
 // synchronous and does not accept a context. A nil result means queue
 // accepted the message; it does not change the relay's at-least-once contract.
 func (publisher *Publisher) Publish(ctx context.Context, envelope outbox.Envelope) error {
-	if ctx == nil {
-		return publicationFailure(AcceptanceRejected, DispositionPermanent, ErrContextRequired)
-	}
-	if err := ctx.Err(); err != nil {
-		return publicationFailure(AcceptanceRejected, DispositionCanceled, err)
+	if err := checkContext(ctx); err != nil {
+		return err
 	}
 	task := taskFromEnvelope(envelope)
 	if err := validateTask(task, publisher.limits); err != nil {
@@ -278,14 +275,26 @@ func (publisher *Publisher) Publish(ctx context.Context, envelope outbox.Envelop
 	}
 	options := job.AllowOption{Metadata: operationalMetadata}
 	queued := job.NewMessage(message(encoded), options)
-	if _, err := job.DecodeE(queued.Bytes(), job.DefaultMaxMessageBytes); err != nil {
+	return publisher.submit(ctx, &queued, options)
+}
+
+func (publisher *Publisher) submit(ctx context.Context, queued *job.Message, options job.AllowOption) error {
+	// Message.Bytes panics for an unencodable timestamp or retry factor.
+	wire, err := json.Marshal(queued)
+	if err != nil {
+		return publicationFailure(AcceptanceRejected, DispositionPermanent, job.ErrInvalidMessage)
+	}
+	if _, err := job.DecodeE(wire, job.DefaultMaxMessageBytes); err != nil {
 		return publicationFailure(
 			AcceptanceRejected,
 			DispositionPermanent,
-			fmt.Errorf("%w: %w", ErrInvalidEnvelope, ErrTaskTooLarge),
+			fmt.Errorf("%w: %w: %w", ErrInvalidEnvelope, ErrTaskTooLarge, err),
 		)
 	}
-	if err := enqueue(publisher.queue, message(encoded), options); err != nil {
+	if err := ctx.Err(); err != nil {
+		return publicationFailure(AcceptanceRejected, DispositionCanceled, err)
+	}
+	if err := enqueue(publisher.queue, message(queued.Body), options); err != nil {
 		acceptance, disposition := queueFailureOutcome(err)
 		return publicationFailure(acceptance, disposition, err)
 	}
