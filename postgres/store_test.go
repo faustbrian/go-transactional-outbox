@@ -92,6 +92,20 @@ func (recorder *retryRecorder) Exec(_ context.Context, _ string, args ...any) (p
 	return pgconn.NewCommandTag("UPDATE 1"), nil
 }
 
+func TestStoreClaimAttemptBounds(t *testing.T) {
+	t.Parallel()
+	for _, limit := range []int{-1, 10001} {
+		if _, err := NewStore(&pgxpool.Pool{}, StoreConfig{MaxClaimAttempts: limit}); !errors.Is(err, ErrValueOutsideBounds) {
+			t.Errorf("claim limit %d: got %v, want bounds error", limit, err)
+		}
+	}
+	for _, limit := range []int{0, 1, 10000} {
+		if _, err := NewStore(&pgxpool.Pool{}, StoreConfig{MaxClaimAttempts: limit}); err != nil {
+			t.Errorf("valid claim limit %d: %v", limit, err)
+		}
+	}
+}
+
 func TestRetryPreservesConfiguredDelay(t *testing.T) {
 	t.Parallel()
 

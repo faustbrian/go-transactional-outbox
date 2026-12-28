@@ -71,6 +71,10 @@ func TestHardeningPersistenceContracts(t *testing.T) {
 		testLeaseExpiryFencing(t, ctx, pool)
 	})
 
+	t.Run("retires exhausted claims before publication", func(t *testing.T) {
+		testClaimBudget(t, ctx, pool)
+	})
+
 	t.Run("schedules an extended retry on the database clock", func(t *testing.T) {
 		const delay = 61*time.Second + 123456*time.Microsecond
 		if _, err := pool.Exec(ctx, `

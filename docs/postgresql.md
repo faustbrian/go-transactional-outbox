@@ -39,7 +39,7 @@ non-finite message or replay-audit timestamps, and timestamps outside envelope
 years 0000–9999. The writer performs matching actual-value validation before
 SQL even when application limits are broader.
 
-Claim increments attempts with saturation at 10,000. This keeps the relay's
+By default, Claim increments attempts with saturation at 10,000. This keeps the relay's
 absolute policy ceiling aligned with direct SQL while leaving a boundary row
 claimable for delivery or dead-letter transition.
 
@@ -63,7 +63,26 @@ supported PostgreSQL major.
 
 ## Claim coordination
 
-Claims run as one CTE update using `FOR UPDATE SKIP LOCKED`. Concurrent relay
+Use `StoreConfig.MaxClaimAttempts` when a crash after the last permitted
+acquisition must not give the publisher another attempt. Count each lease,
+including leases released without publishing. For example, with a cap of 100,
+a message at 99 can still be delivered on lease 100. If that lease expires or
+is released, the next eligible claim marks the row dead, clears its lease and
+records `claim attempts exhausted`. This requires permission to update the
+dead-letter fields. It does not require a migration.
+
+Set the same cap on every claimant. The store counts existing attempts, not
+just those since configuration changed. Stop uncapped claimers before enabling
+the limit. The relay's `MaxAttempts` decides when a reported publication
+failure is terminal; it does not prevent reclaim after a crash. Set both
+limits to the same value to use one budget.
+
+Exhausted rows count toward the claim limit, but not toward returned leases
+or relay failure counts. A poll can return no work even as it retires rows.
+Inspect dead messages to find them. A serialized successor can be claimed
+on a later poll, not in the snapshot that retires its predecessor.
+
+Claims run as one SQL statement using `FOR UPDATE SKIP LOCKED`. Concurrent relay
 instances obtain disjoint records without a coordinator. Scoped ordering adds
 a correlated earliest-non-terminal predicate before locking; it does not add a
 global lock.

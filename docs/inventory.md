@@ -42,7 +42,7 @@ maximum is 6553 envelopes.
 
 | Contract | Exported surface |
 |---|---|
-| Configuration | `StoreConfig`: schema, table, maximum claim/admin batches, maximum lease duration, retry ceiling, token generator, replay authorizer, observer, clock |
+| Configuration | `StoreConfig`: schema, table, maximum claim/admin batches, optional claim attempt cap, maximum lease duration, retry ceiling, token generator, replay authorizer, observer, clock |
 | Claiming | `SerializationMode` (`SerializeNone`, `SerializeByOrderingKey`, `SerializeByTopic`); `ClaimRequest`; `Claim`; `LeaseRef`; `Claim` |
 | Lease transitions | `ExtendLease`, `MarkDelivered`, `Retry`, `DeadLetter`, `ReleaseLease` |
 | Replay | `ReplayRequest`; `ReplayAuthorizer`; `ReplayAuthorizeFunc`; `Replay` |
@@ -132,7 +132,7 @@ within envelope years 0000–9999.
 | Writable readiness | no mutation | session is read-write and server is not in recovery |
 | Backlog | snapshot aggregate | pending, leased, dead, oldest pending |
 | Inspect | bounded ordered read | payload-free summaries |
-| Claim | CTE `FOR UPDATE SKIP LOCKED` plus update | disjoint generation-token leases |
+| Claim | CTE `FOR UPDATE SKIP LOCKED` plus update | disjoint generation-token leases; optionally retire exhausted rows without leasing |
 | Mark delivered | token-qualified update | terminal delivered state |
 | Extend lease | token-qualified update | PostgreSQL-clock deadline |
 | Retry | token-qualified update with PostgreSQL-relative duration | pending with bounded delay and safe diagnostic |

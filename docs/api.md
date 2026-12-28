@@ -42,7 +42,11 @@ summarizes ownership and side effects that are easy to misuse.
 
 - `Claim`: leases a bounded batch using the PostgreSQL clock and returns the
   token needed for every following mutation. Attempts increment on claim and
-  saturate at the schema/relay ceiling of 10,000.
+  saturate at the schema/relay ceiling of 10,000. By default an exhausted
+  lease can still be reclaimed. Set `StoreConfig.MaxClaimAttempts` to 1–10,000
+  to dead-letter eligible rows at or above that count instead of leasing them.
+  Zero disables the cap. Other values return `ErrValueOutsideBounds` at
+  construction. See [claim coordination](postgresql.md#claim-coordination).
 - `ExtendLease`, `MarkDelivered`, `Retry`, `DeadLetter`, `ReleaseLease`: mutate
   only a still-leased record with the matching token. Oversized IDs and tokens
   fail with `ErrValueOutsideBounds` before SQL execution.
