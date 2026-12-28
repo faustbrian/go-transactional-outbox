@@ -71,6 +71,10 @@ func TestHardeningPersistenceContracts(t *testing.T) {
 		testLeaseExpiryFencing(t, ctx, pool)
 	})
 
+	t.Run("retains only registered settlement codes", func(t *testing.T) {
+		testFailureCodes(t, ctx, pool)
+	})
+
 	t.Run("retires exhausted claims before publication", func(t *testing.T) {
 		testClaimBudget(t, ctx, pool)
 	})

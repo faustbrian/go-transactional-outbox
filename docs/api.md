@@ -53,9 +53,16 @@ summarizes ownership and side effects that are easy to misuse.
 - `Retry`: accepts a delay from zero through `StoreConfig.MaxRetryDelay`;
   PostgreSQL adds it to `clock_timestamp()`. Invalid direct-call delays return
   `ErrInvalidRetryDelay`.
-- `Retry` and `DeadLetter` persist only the bounded diagnostic
-  `operation failed`; arbitrary publisher error text is available to the
-  in-process classifier but is never copied into PostgreSQL.
+- `Retry` and `DeadLetter` store an empty string for a nil cause and
+  `operation failed` for other causes by default. To distinguish known failures
+  in `last_error`, register fixed public labels in `StoreConfig.FailureCodes`
+  and return a matching `postgres.FailureCode` directly from the publisher.
+  For example, return `postgres.FailureCode("at_capacity")` when a queue is full.
+  The store copies the list at construction and rejects labels outside
+  `^[a-z][a-z0-9_]{0,62}$` with `ErrValueOutsideBounds`. Never derive this list
+  from payloads or error messages. Ordinary errors (even with identical text),
+  wrapped codes and unregistered codes remain redacted. This does not select
+  retry versus dead letter; configure `ClassifyError` separately.
 - `Replay`: atomically resets a complete terminal selection and writes audit
   records only after `StoreConfig.ReplayAuthorizer` approves the complete
   request. Stores deny replay by default with `ErrReplayUnauthorized`. The

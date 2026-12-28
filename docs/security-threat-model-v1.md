@@ -33,7 +33,7 @@ not implicitly discover destinations or grant network or filesystem access.
 | Relay to external effect | Bound batches, workers, attempts, leases, backoff, and cleanup. Publication and database acknowledgement are not one transaction: duplicate effects remain possible. |
 | Operator to replay or deletion | Replay requires an explicit authorizer and records audit context. Applications authorize retention separately; archive callbacks can hold row locks. |
 | Envelope to queue or stream adapter | Corrected adapters admit payload and mapped metadata before copying. Deprecated module identities and successor modules remain separately versioned. |
-| Observation and errors | Stored failure text is a fixed category; the telemetry adapter excludes payloads, identities, destinations, and error text. Root observer events still include bounded IDs and topics; database errors and inspected causes are not universally redacted. |
+| Observation and errors | Stored failure text defaults to a fixed category; only explicitly registered public failure codes can override it for retry or dead letter; the telemetry adapter excludes payloads, identities, destinations, and error text. Root observer events still include bounded IDs and topics; database errors and inspected causes are not universally redacted. |
 | Build and release to consumers | Pinned dependencies and automation, scanner gates, signed release artifacts, checksums, and public-consumer verification provide separate supply-chain controls. Scanner success does not prove application confinement. |
 
 The [inventory](inventory.md) records concrete field, batch, worker, lease,
