@@ -22,7 +22,7 @@ const (
 	defaultMaxLeaseDuration   = 5 * time.Minute
 	maximumStoreBatch         = 1000
 	maximumLeaseDuration      = 24 * time.Hour
-	maximumRetryDelay         = time.Minute
+	defaultMaxRetryDelay      = time.Minute
 	transactionCleanupTimeout = 5 * time.Second
 	maxIdentifierBytes        = 255
 	maxReplayReasonBytes      = 4096
@@ -45,7 +45,7 @@ var (
 	ErrInvalidLeaseDuration = errors.New("outbox/postgres: lease duration is outside configured bounds")
 	// ErrLeaseLost reports unmatched, expired or replaced lease capability.
 	ErrLeaseLost = errors.New("outbox/postgres: lease is no longer owned")
-	// ErrInvalidRetryDelay refuses retry delay outside zero..one minute.
+	// ErrInvalidRetryDelay rejects an invalid retry ceiling or a delay outside the store bounds.
 	ErrInvalidRetryDelay = errors.New("outbox/postgres: retry delay is outside bounds")
 	// ErrInvalidAdminLimit refuses administrative cardinality outside configured bounds.
 	ErrInvalidAdminLimit = errors.New("outbox/postgres: administrative batch is outside configured bounds")
@@ -98,6 +98,9 @@ type StoreConfig struct {
 	MaxAdminBatch int
 	// MaxLeaseDuration Positive lease ceiling, default five minutes and maximum 24 hours. SQL durations truncate to microseconds.
 	MaxLeaseDuration time.Duration
+	// MaxRetryDelay bounds retry delays. Zero selects one minute.
+	// Use the same ceiling from one minute to one hour on the relay and store.
+	MaxRetryDelay time.Duration
 	// LeaseTokenGenerator Borrowed concurrent callback; nil uses random 128-bit hex. It must not reuse a generation token for a record.
 	LeaseTokenGenerator func() (string, error)
 	// ReplayAuthorizer Borrowed concurrent policy; nil denies replay. Approval occurs before transaction/row locking.
@@ -305,6 +308,7 @@ type Store struct {
 	maxClaimBatch       int
 	maxAdminBatch       int
 	maxLeaseDuration    time.Duration
+	maxRetryDelay       time.Duration
 	leaseTokenGenerator func() (string, error)
 	replayAuthorizer    ReplayAuthorizer
 	observer            outbox.Observer
@@ -401,6 +405,12 @@ func newStore(pool database, config StoreConfig) (*Store, error) {
 	case config.MaxLeaseDuration > maximumLeaseDuration:
 		return nil, ErrInvalidLeaseDuration
 	}
+	if config.MaxRetryDelay == 0 {
+		config.MaxRetryDelay = defaultMaxRetryDelay
+	}
+	if config.MaxRetryDelay < defaultMaxRetryDelay || config.MaxRetryDelay > time.Hour {
+		return nil, ErrInvalidRetryDelay
+	}
 	if config.LeaseTokenGenerator == nil {
 		config.LeaseTokenGenerator = randomLeaseToken
 	}
@@ -416,6 +426,7 @@ func newStore(pool database, config StoreConfig) (*Store, error) {
 		maxClaimBatch:       config.MaxClaimBatch,
 		maxAdminBatch:       config.MaxAdminBatch,
 		maxLeaseDuration:    config.MaxLeaseDuration,
+		maxRetryDelay:       config.MaxRetryDelay,
 		leaseTokenGenerator: config.LeaseTokenGenerator,
 		replayAuthorizer:    config.ReplayAuthorizer,
 		observer:            config.Observer,
@@ -678,7 +689,7 @@ RETURNING message.leased_until`, s.table, s.table)
 
 // Retry releases a lease and schedules the next eligible claim time.
 func (s *Store) Retry(ctx context.Context, lease LeaseRef, delay time.Duration, cause error) error {
-	if delay < 0 || delay > maximumRetryDelay {
+	if delay < 0 || delay > s.maxRetryDelay {
 		return ErrInvalidRetryDelay
 	}
 	if err := validateLeaseRef(lease); err != nil {

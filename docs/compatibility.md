@@ -30,7 +30,7 @@ with a patched toolchain to receive standard-library security fixes.
 
 | Publisher | Acceptance result | Context behavior | Retry interaction |
 |---|---|---|---|
-| Application implementation | `Publish` returns `nil` | Must honor cancellation according to its transport contract | Outbox classifies returned errors and caps its retry delay at one minute |
+| Application implementation | `Publish` returns `nil` | Must honor cancellation according to its transport contract | Outbox classifies returned errors and caps retries at one minute unless both limits explicitly allow more |
 | `outboxkafka.Publisher` | synchronous producer returns `nil` after broker acknowledgement | Passes the relay context through; cancellation after admission can be ambiguous | Adds no retry; `ClassifyError` keeps ambiguous and recoverable outcomes transient |
 | `outboxrabbitstream.Publisher` | first-party client returns `DeliveryConfirmed` | Passes the relay context through; interruption can leave confirmation unknown | Adds no retry; definite invalid input/rejection is permanent and ambiguity is transient |
 | `outboxqueue.Publisher` | synchronous `Queue` returns `nil` | Rejects an already-canceled context; pinned `queue` has no context parameter, so an in-flight call cannot be interrupted | A queue error uses outbox retry policy; retries performed by a job worker after queue acceptance are downstream and do not cause outbox republish |

@@ -42,7 +42,7 @@ var (
 	ErrInvalidErrorClass = errors.New("outbox/relay: error classifier returned an invalid class")
 	// ErrBackoffPanic reports contained delay callback panic with zero fallback.
 	ErrBackoffPanic = errors.New("outbox/relay: backoff function panicked")
-	// ErrInvalidBackoff reports negative/over-minute delay after clamping.
+	// ErrInvalidBackoff reports out-of-range delay after clamping.
 	ErrInvalidBackoff = errors.New("outbox/relay: backoff result is outside bounds")
 	// ErrHeartbeatPanic contains heartbeat panic at its worker boundary.
 	ErrHeartbeatPanic = errors.New("outbox/relay: heartbeat panicked")
@@ -106,13 +106,17 @@ type Config struct {
 	LeaseRenewalInterval time.Duration
 	// MaxAttempts Failure terminal threshold for claim count, default 10 and maximum 10000. Success can still deliver at the threshold.
 	MaxAttempts int
+	// MaxRetryDelay bounds retry delays. Zero selects one minute.
+	// Use the same ceiling from one minute to one hour on the relay and store.
+	MaxRetryDelay time.Duration
 	// PollInterval Wait after a partial batch, default one second; no absolute upper ceiling is added here.
 	PollInterval time.Duration
 	// TransitionTimeout Cancellation-release cleanup timeout, default five seconds; does not wrap all transitions.
 	TransitionTimeout time.Duration
 	// Clock Borrowed diagnostic clock, default time.Now; panics yield zero time.
 	Clock func() time.Time
-	// Backoff Borrowed concurrent callback; nil selects full jitter. Negative/panic delays become zero; over-minute values clamp and report errors.
+	// Backoff Borrowed concurrent callback; nil selects full jitter capped at one minute.
+	// Negative results and panics use zero. Results above MaxRetryDelay clamp and report an error.
 	Backoff func(attempt int) time.Duration
 	// ClassifyError Borrowed concurrent failure policy; nil is transient. Panic/unknown class selects transient retry and returns policy error.
 	ClassifyError func(error) ErrorClass
@@ -198,6 +202,9 @@ func New(store Store, publisher Publisher, config Config) (*Relay, error) {
 		config.Clock = time.Now
 	}
 	config.Clock = containClockPanic(config.Clock)
+	if config.MaxRetryDelay == 0 {
+		config.MaxRetryDelay = maximumBackoff
+	}
 	if config.Backoff == nil {
 		config.Backoff = exponentialBackoff
 	}
@@ -221,6 +228,7 @@ func invalidConfig(config Config) bool {
 		config.LeaseRenewalInterval < 0 ||
 		config.LeaseRenewalInterval >= config.LeaseDuration || config.MaxAttempts < 0 ||
 		config.MaxAttempts > maximumAttempts ||
+		(config.MaxRetryDelay != 0 && config.MaxRetryDelay < maximumBackoff) || config.MaxRetryDelay > time.Hour ||
 		config.PollInterval < 0 || config.TransitionTimeout < 0
 }
 
@@ -449,7 +457,7 @@ func (relay *Relay) process(ctx context.Context, claim postgres.Claim) (bool, tr
 		return false, transitionDeadLettered, nil
 	}
 
-	retryDelay, backoffErr := boundedBackoff(relay.config.Backoff, claim.Envelope.Attempts)
+	retryDelay, backoffErr := boundedBackoff(relay.config.Backoff, claim.Envelope.Attempts, relay.config.MaxRetryDelay)
 	policyErr = errors.Join(policyErr, backoffErr)
 	transitionStartedAt := relay.config.Clock()
 	if err := relay.store.Retry(ctx, lease, retryDelay, publishErr); err != nil {
@@ -480,7 +488,11 @@ func classifyError(classifier func(error) ErrorClass, cause error) (class ErrorC
 	return class, nil
 }
 
-func boundedBackoff(backoff func(int) time.Duration, attempt int) (delay time.Duration, err error) {
+func boundedBackoff(
+	backoff func(int) time.Duration,
+	attempt int,
+	limit time.Duration,
+) (delay time.Duration, err error) {
 	defer func() {
 		if recover() != nil {
 			delay = 0
@@ -492,8 +504,8 @@ func boundedBackoff(backoff func(int) time.Duration, attempt int) (delay time.Du
 	if delay < 0 {
 		return 0, ErrInvalidBackoff
 	}
-	if delay > maximumBackoff {
-		return maximumBackoff, ErrInvalidBackoff
+	if delay > limit {
+		return limit, ErrInvalidBackoff
 	}
 
 	return delay, nil
