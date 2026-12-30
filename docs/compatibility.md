@@ -7,9 +7,9 @@ SemVer applies independently to core and every adapter module. Compatibility
 surfaces include canonical encoding, migrations, delivery semantics, errors,
 metrics, observer events, and publisher behavior.
 
-Root v2 requires Go 1.27.0 and uses the `/v2` module path. The adapter versions
-below remain the published v1 cohort, whose public signatures require v1 root
-types; they are not root v2 compatibility evidence. See the
+Root v2 requires Go 1.27.0 and uses the `/v2` module path. The native Queue
+adapter v1 accepts root v2 envelopes. The older v1 adapters still use
+root v1 types. See the
 [major-version migration boundary](adapter-migration.md#root-v2-migration).
 
 Development and CI use Go 1.27.2. The Go 1.27.0 public minimum describes
