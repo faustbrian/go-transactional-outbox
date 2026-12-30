@@ -182,6 +182,7 @@ var catalog = map[string]definition{
 			return map[string]string{"RABBITMQ_URL": "amqp://guest:guest@127.0.0.1:" + port + "/"}
 		},
 	},
+	"rabbitqueue": {name: "rabbitqueue", start: startRabbitQueue},
 	"rabbitstream-standalone": {
 		name: "rabbitstream-standalone", start: startRabbitStreamStandalone,
 	},

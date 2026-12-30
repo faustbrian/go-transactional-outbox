@@ -7,10 +7,8 @@
 //	testenv -services=opensearch -opensearch-images=scripts/opensearch-images.env -- go test ...
 //
 // Services: postgresql, valkey, valkey-tls, redis, nats, nsq, rabbitmq,
-// rabbitstream-standalone, rabbitstream and opensearch. opensearch needs
-// -opensearch-images, the digest-pinned image lock. The services package is
-// copied unchanged from the go-library-tools fixtures that CI used before, so
-// tests see the same images, topology and variables. Docker must be running.
+// rabbitqueue, rabbitstream-standalone, rabbitstream and opensearch. opensearch needs
+// -opensearch-images, the digest-pinned image lock. Docker must be running.
 package main
 
 import (

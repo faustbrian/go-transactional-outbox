@@ -8,6 +8,9 @@ publisher contracts are public compatibility surfaces.
 
 ## Unreleased
 
+- Added a separately versioned [RabbitMQ Queue adapter](adapters/rabbitqueue/README.md).
+  The existing task queue and RabbitMQ Streams formats stay unchanged.
+
 ## 2.5.0 - 2026-12-28
 
 ### Added

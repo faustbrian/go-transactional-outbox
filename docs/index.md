@@ -18,6 +18,7 @@ internal harness is not interchangeable with a stable root API; follow its own R
 | `github.com/faustbrian/go-transactional-outbox/adapters/otel/v2` | stable | [README](../adapters/otel/README.md) |
 | `github.com/faustbrian/go-transactional-outbox/adapters/queue/v3` | stable | [README](../adapters/queue/README.md) |
 | `github.com/faustbrian/go-transactional-outbox/adapters/kafka/v3` | preview | [README](../adapters/kafka/README.md) |
+| `github.com/faustbrian/go-transactional-outbox/adapters/rabbitqueue` | new | [README](../adapters/rabbitqueue/README.md) |
 | `github.com/faustbrian/go-transactional-outbox/adapters/rabbitstream/v2` | stable | [README](../adapters/rabbitstream/README.md) |
 
 ## Choose and adopt
@@ -50,6 +51,7 @@ internal harness is not interchangeable with a stable root API; follow its own R
 - [Documentation](../adapters/otel/docs/README.md).
 - [outbox queue adapter](../adapters/queue/README.md).
 - [Documentation](../adapters/queue/docs/README.md).
+- [Outbox RabbitMQ Queue adapter](../adapters/rabbitqueue/README.md).
 - [Outbox RabbitMQ Streams adapter](../adapters/rabbitstream/README.md).
 - [Documentation](../adapters/rabbitstream/docs/README.md).
 

@@ -5,7 +5,7 @@
 1. Read [`AGENTS.md`](AGENTS.md) and the affected module's current docs.
 2. Run the focused tests for the affected module.
 3. Identify dependants among this repository's modules (`.`, `adapters/kafka`,
-   `adapters/otel`, `adapters/queue`, `adapters/rabbitstream`,
+   `adapters/otel`, `adapters/queue`, `adapters/rabbitqueue`, `adapters/rabbitstream`,
    `postgres/identity`).
 4. Preserve unrelated work and generated/corpus provenance.
 
@@ -66,7 +66,7 @@ short fuzz smoke for each registered fuzz target.
 
 CI runs each module's `integration` tests on their own module pins. They need
 Docker: PostgreSQL and Kafka tests start ephemeral Testcontainers instances,
-and `tools/testenv` starts the PostgreSQL, Redis, Valkey and RabbitMQ Streams
+and `tools/testenv` starts the PostgreSQL, Redis, Valkey, RabbitMQ Queues and RabbitMQ Streams
 services the modules declare, runs the tests with their connection settings
 and removes them again. For example:
 
@@ -76,6 +76,7 @@ cd tools && GOWORK=off go run ./testenv -services=redis,valkey -- \
 ```
 
 The root module and `postgres/identity` use `-services=postgresql`,
+`adapters/rabbitqueue` uses `-services=rabbitqueue`,
 `adapters/rabbitstream` uses `-services=rabbitstream-standalone`, and
 `adapters/kafka` runs without `tools/testenv`. None of them uses an existing
 application or production database.

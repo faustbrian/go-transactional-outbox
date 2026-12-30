@@ -52,6 +52,8 @@ transactions or exactly-once delivery.
 - `github.com/faustbrian/go-transactional-outbox/v2/relay`: bounded embedded relay.
 - `github.com/faustbrian/go-transactional-outbox/adapters/kafka/v3`: preferred,
   separately versioned Kafka publisher adapter.
+- [`github.com/faustbrian/go-transactional-outbox/adapters/rabbitqueue`](adapters/rabbitqueue/README.md):
+  publishes persistent AMQP 0-9-1 messages with mandatory returns and confirms.
 - `github.com/faustbrian/go-transactional-outbox/adapters/rabbitstream/v2`: preferred,
   separately versioned RabbitMQ Streams publisher adapter.
 - `github.com/faustbrian/go-transactional-outbox/adapters/queue/v3`: separately versioned

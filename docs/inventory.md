@@ -82,6 +82,7 @@ zero time and never changes a relay transition.
 | Module | Exported surface |
 |---|---|
 | `adapters/kafka` | `Client`; `Publisher`; `Limits`; `Option`; `New`; `Publish`; `Health`; `DefaultLimits`; `WithLimits`; `ClassifyError`; bounded validation and publication sentinels |
+| `adapters/rabbitqueue` | `PublishFunc`; `Config`; `Publisher`; `New`; `Publish`; `PublishError`; `ClassifyError`; `ErrInvalidConfig`; `ErrInvalidEnvelope`; `ErrInvalidOutcome`; native mandatory AMQP 0-9-1 sends, confirmation and ambiguous delivery |
 | `adapters/rabbitstream` | `Client`; `Config`; `Publisher`; `New`; `Publish`; `ClassifyError`; bounded validation and confirmation sentinels |
 | `adapters/queue` | `Queue`; `Publisher`; `New`; `Publish`; `ErrQueueRequired` |
 | `adapters/otel` | `Runtime`; `Publisher`; `Telemetry`; `New`; `Inject`; `Observe`; `RecordBacklog`; `WrapPublisher`; `ErrRuntimeRequired`; `ErrPublisherRequired` |
