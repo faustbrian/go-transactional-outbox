@@ -8,6 +8,8 @@ publisher contracts are public compatibility surfaces.
 
 ## Unreleased
 
+## 2.6.0 - 2026-12-30
+
 - Added `postgres.ClaimPartitionHeads` for application-owned event tables.
   A delayed, locked or exhausted head still blocks later work in its partition.
   Existing stores and migrations are unchanged.
