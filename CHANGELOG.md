@@ -8,6 +8,10 @@ publisher contracts are public compatibility surfaces.
 
 ## Unreleased
 
+- Added `postgres.ClaimPartitionHeads` for application-owned event tables.
+  A delayed, locked or exhausted head still blocks later work in its partition.
+  Existing stores and migrations are unchanged.
+
 - Added a separately versioned [RabbitMQ Queue adapter](adapters/rabbitqueue/README.md).
   The existing task queue and RabbitMQ Streams formats stay unchanged.
 

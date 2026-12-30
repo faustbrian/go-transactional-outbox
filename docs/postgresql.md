@@ -108,6 +108,51 @@ Retry accepts a bounded duration and adds it to `clock_timestamp()` inside the
 token-qualified update. A relay host clock skewed by 24 hours therefore still
 schedules a 30-second policy delay for approximately 30 seconds.
 
+## Retained partition heads
+
+Use `postgres.ClaimPartitionHeads` only with a caller-owned event table
+that already keeps its own payload, attempt count and numeric fence. It
+does not install a migration or change the contract of `Store.Claim`.
+Do not point the ordinary relay or its administrative functions at these rows.
+
+The table must have immutable `id`, `partition_key` and `created_at` facts
+(only the ID must be unique), non-null `state`, `available_at`, `updated_at`,
+`attempt_count` (integer) and `fencing_token` (bigint). Use `timestamptz` for times,
+a text `lease_owner` and a `lease_expires_at` timestamp, both null unless leased.
+The application owns the rest of the columns, including the original body.
+Require nonnegative counters with room for one increment, immutable partition
+membership, and no inserts before an existing active head. The claiming role
+must see every active row and be allowed to lock and update it. Do not use
+filters, rules or triggers that hide or rewrite an active predecessor.
+
+The first pending or leased row by creation time and ID blocks the partition
+even when delayed, still owned, locked or out of attempts. Locking skips the
+partition, never just the predecessor. At the exact availability or expiry
+instant the head is due, provided its attempts are below the supplied ceiling.
+The earliest due partitions win a limited batch, with creation time and ID as
+ties. Acquisition increments both counters, sets the owner and expiry, changes
+the state to leased and records the supplied instant as the update time.
+
+In one short read-committed write transaction with an I/O deadline:
+
+1. Call `ClaimPartitionHeads` at most once per batch. Read all **original** row
+   columns in table order, then the extra Boolean `batch_applied`. Results are
+   ordered by creation time and ID, not by due time. Match the retained schema
+   exactly and check the receipt on every row. It is false on the whole batch
+   if even one selected transition is missing or returns a contradictory lease.
+2. Validate every original and derive its new proof before committing. Close
+   the rows, check the final error and roll back the whole transaction on any
+   mismatch, decoding error or cancellation. Never expose a partial batch.
+3. Publish only after a successful commit. A lost commit acknowledgement is
+   not proof of rollback. On renewal and settlement compare the original
+   facts, owner, numeric fence and **exact** current expiry under the same
+   application rules. Do not retry an uncertain settlement blindly.
+
+An expired lease on its last attempt continues to block its partition. The
+application owns reconciliation of such heads. Before switching claimers, stop
+the previous owners and verify retained rows and leases. Never run two
+different settlement protocols on the same table.
+
 ## Retention and archival
 
 Pruning is intentionally limited to delivered or dead rows older than a
