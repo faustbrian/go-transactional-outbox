@@ -8,6 +8,10 @@ publisher contracts are public compatibility surfaces.
 
 ## Unreleased
 
+- Added `postgres.ClaimPartitionHeads` for application-owned event tables.
+  A delayed, locked or exhausted head still blocks later work in its partition.
+  Existing stores and migrations are unchanged.
+
 - Added `relay.NewLeased` for sequential publication with application-owned
   records. A lost confirmation can stop the batch without scheduling a
   retry or discarding the record. Existing relay policies are unchanged.

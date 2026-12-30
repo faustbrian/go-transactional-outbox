@@ -79,6 +79,10 @@ func TestHardeningPersistenceContracts(t *testing.T) {
 		testFailureCodes(t, ctx, pool)
 	})
 
+	t.Run("leases retained partition heads", func(t *testing.T) {
+		testPartitionLeases(t, ctx, pool)
+	})
+
 	t.Run("retires exhausted claims before publication", func(t *testing.T) {
 		testClaimBudget(t, ctx, pool)
 	})

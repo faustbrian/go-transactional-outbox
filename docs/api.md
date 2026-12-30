@@ -38,6 +38,14 @@ summarizes ownership and side effects that are easy to misuse.
   SQL execution. The schema also rejects direct-SQL metadata whose top-level
   value is not an object or whose values are not strings.
 
+## Retained partition leases
+
+- `postgres.ClaimPartitionHeads` acquires at most one due original per
+  partition in the caller's `pgx.Tx`. `PartitionClaim` supplies a schema,
+  table, owner, limit, attempt ceiling and explicit lease times. The result
+  is a borrowed `pgx.Rows` cursor, not a committed batch. See the
+  [row, rollback and fencing contract](postgresql.md#retained-partition-heads).
+
 ## PostgreSQL store
 
 - `Claim`: leases a bounded batch using the PostgreSQL clock and returns the

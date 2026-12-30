@@ -38,6 +38,12 @@ execution authority. It never begins, commits, or
 rolls back. Default insert batches are 100 and the absolute parameter-derived
 maximum is 6553 envelopes.
 
+## PostgreSQL retained event tables
+
+`PartitionClaim` and `ClaimPartitionHeads` lease existing partition heads in
+the caller's transaction. No canonical relay store migration is required.
+See [the retained table layout](postgresql.md#retained-partition-heads).
+
 ## PostgreSQL store API
 
 | Contract | Exported surface |
