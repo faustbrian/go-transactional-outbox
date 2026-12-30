@@ -8,6 +8,10 @@ publisher contracts are public compatibility surfaces.
 
 ## Unreleased
 
+- Added `relay.NewLeased` for sequential publication with application-owned
+  records. A lost confirmation can stop the batch without scheduling a
+  retry or discarding the record. Existing relay policies are unchanged.
+
 - Added a separately versioned [RabbitMQ Queue adapter](adapters/rabbitqueue/README.md).
   The existing task queue and RabbitMQ Streams formats stay unchanged.
 

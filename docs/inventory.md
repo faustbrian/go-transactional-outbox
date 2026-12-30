@@ -67,6 +67,7 @@ zero time and never changes a database transition.
 | Failure policy | `ErrorClass`; `ErrorTransient`; `ErrorPermanent` |
 | Configuration | `Config`: owner, batch size, workers, lease duration, renewal interval, maximum attempts, poll interval, transition timeout, retry ceiling, clock, backoff, classifier, wait function, serialization, observer, logger, heartbeat |
 | Runtime | `Relay`; `New`; `Run`; `RunOnce`; `Readiness`; `Result` with claimed, published, delivered, retried, dead-lettered, and released counts |
+| Serial fenced publication | `Leased`; `NewLeased`; `LeasedConfig`; `LeasedStore`; `LeaseRequest`; `Fence`; `LeasedResult`; `ErrInvalidFence`. See [lease handling](api.md#serial-publication-on-fenced-rows) |
 | Errors | `ErrStoreRequired`, `ErrPublisherRequired`, `ErrPublisherPanic`, `ErrClassifierPanic`, `ErrInvalidErrorClass`, `ErrBackoffPanic`, `ErrInvalidBackoff`, `ErrHeartbeatPanic`, `ErrClaimBatchOverflow`, `ErrOwnerRequired`, `ErrInvalidConfig` |
 
 Defaults are batch 100, `runtime.GOMAXPROCS(0)` workers capped at 256, 30-second leases,

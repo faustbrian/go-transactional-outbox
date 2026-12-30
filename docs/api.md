@@ -148,6 +148,49 @@ Relay configuration has absolute ceilings of 1,000 records per batch, 256
 workers, 10,000 attempts, and a 24-hour lease. Normal defaults remain 100
 records, `runtime.GOMAXPROCS(0)` workers capped at 256, 10 attempts, and a 30-second lease.
 
+### Serial publication on fenced rows
+
+Use `NewLeased` for existing schemas that must stop at an unresolved
+publication. It does not change `New` or use the standard worker pool.
+The store owns eligibility and partition ordering. Its claim transaction
+must lock eligible partition heads, advance each claim generation and
+attempt, and commit before it returns. A locked or delayed head must still
+block its successors. An application keeps the original schema, payload,
+message ID and replay rules. The library installs no tables or functions.
+
+- Supply an owner, a batch size of 1–4096, a lease duration, a shorter
+  positive renewal window, a positive idle delay and a clock. Use whole
+  microseconds. The clock must agree with the store. A local time check
+  cannot establish ownership in a database.
+- `Proof` validates each immutable claim against its event. It returns
+  a nonempty ID, owner, nonzero generation and attempt, update time and
+  exact expiry. A duplicate or inconsistent claim prevents the whole batch
+  from publishing. The worker renews a live claim once before I/O when
+  its remaining lease is at or below the renewal window. `SameRecord`
+  must compare all immutable facts, including the original body and
+  headers. Only renewal timestamps may differ. There is no heartbeat.
+- `Publish` validates the application schema immediately before sending.
+  A nil result means definite acceptance. Only then can `Complete`
+  record it. A failure to commit is not a failed send: the worker stops
+  and never classifies it. Reclaim can send the same message again.
+- `Classify` chooses an application decision for a publication error.
+  An error from the classifier stops the batch without a settlement,
+  even on the last attempt. Explicit decisions go to `SettleFailure`.
+  A failed settlement stops the batch. No default backoff applies.
+- The store must atomically match ID, owner, generation, exact expiry,
+  attempt, record facts and current eligibility for every transition. It
+  must reject an expired lease or an affected-row count other than one.
+  Check the durable record after an uncertain commit. Never infer a
+  rollback from the error or claim exactly-once delivery.
+
+`RunOnce` reports committed deliveries and settled failures separately.
+`Run` repolls a partial batch immediately and sleeps only on empty
+claims. Cancellation stops new work without releasing the other leases.
+The caller supplies deadlines, joins the worker and closes its dependencies.
+A producer panic stops the cycle with `ErrPublisherPanic`. Store, proof,
+classification and clock callbacks must not panic. A blocked callback can
+delay shutdown and delivery can outlive a lease. Retain consumer deduplication.
+
 ## Observability
 
 - `Observer` receives structured claim, publish, delivery, retry, dead-letter,
