@@ -2,17 +2,10 @@ package services
 
 import (
 	"context"
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
-	"crypto/x509"
-	"crypto/x509/pkix"
-	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
-	"math/big"
 	"net"
 	"path/filepath"
 	"strings"
@@ -20,11 +13,10 @@ import (
 )
 
 const (
-	valkeyTLSServerName    = "localhost"
+	valkeyTLSServerName    = loopbackServerName
 	valkeyTLSMountPoint    = "/fixture"
 	valkeyTLSServerBinary  = "/usr/local/bin/valkey-server"
 	valkeyTLSConfiguration = "/etc/valkey.conf"
-	valkeyTLSCertificate   = 24 * time.Hour
 )
 
 // valkeyTLSTopology names one task's TLS primary, its replica and their files.
@@ -162,7 +154,7 @@ func writeValkeyTLSFiles(manager Manager, topology valkeyTLSTopology, password s
 	if files == nil {
 		files = operatingFiles{}
 	}
-	material, err := newValkeyTLSMaterial(time.Now())
+	material, err := newLoopbackTLSMaterial(time.Now())
 	if err != nil {
 		return err
 	}
@@ -200,53 +192,4 @@ func writeValkeyTLSFiles(manager Manager, topology valkeyTLSTopology, password s
 		}
 	}
 	return nil
-}
-
-type valkeyTLSMaterial struct {
-	authority   []byte
-	certificate []byte
-	key         []byte
-}
-
-// newValkeyTLSMaterial creates a one-day CA and a server certificate valid only
-// for localhost. Leaving 127.0.0.1 off the certificate lets tests prove that a
-// client verifies the server name instead of only the trust chain.
-func newValkeyTLSMaterial(now time.Time) (valkeyTLSMaterial, error) {
-	authorityKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		return valkeyTLSMaterial{}, fmt.Errorf("create TLS Valkey CA key: %w", err)
-	}
-	serverKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		return valkeyTLSMaterial{}, fmt.Errorf("create TLS Valkey server key: %w", err)
-	}
-	authority := &x509.Certificate{
-		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "golib Valkey fixture CA"},
-		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(valkeyTLSCertificate),
-		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
-	}
-	authorityDER, err := x509.CreateCertificate(rand.Reader, authority, authority, &authorityKey.PublicKey, authorityKey)
-	if err != nil {
-		return valkeyTLSMaterial{}, fmt.Errorf("create TLS Valkey CA: %w", err)
-	}
-	server := &x509.Certificate{
-		SerialNumber: big.NewInt(2), Subject: pkix.Name{CommonName: valkeyTLSServerName},
-		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(valkeyTLSCertificate),
-		DNSNames:    []string{valkeyTLSServerName},
-		KeyUsage:    x509.KeyUsageDigitalSignature,
-		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
-	}
-	serverDER, err := x509.CreateCertificate(rand.Reader, server, authority, &serverKey.PublicKey, authorityKey)
-	if err != nil {
-		return valkeyTLSMaterial{}, fmt.Errorf("create TLS Valkey server certificate: %w", err)
-	}
-	keyDER, err := x509.MarshalPKCS8PrivateKey(serverKey)
-	if err != nil {
-		return valkeyTLSMaterial{}, fmt.Errorf("encode TLS Valkey server key: %w", err)
-	}
-	return valkeyTLSMaterial{
-		authority:   pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: authorityDER}),
-		certificate: pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: serverDER}),
-		key:         pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}),
-	}, nil
 }

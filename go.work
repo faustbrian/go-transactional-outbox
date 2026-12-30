@@ -5,6 +5,7 @@ use (
 	./adapters/kafka
 	./adapters/otel
 	./adapters/queue
+	./adapters/rabbitqueue
 	./adapters/rabbitstream
 	./postgres/identity
 )

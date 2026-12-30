@@ -22,6 +22,7 @@ with a patched toolchain to receive standard-library security fixes.
 | PostgreSQL | 14, 15, 16, 17, 18 | Full migration, crash, isolation, multi-process, retention, and plan integration per major |
 | pgx | v5.10.0 | Caller transaction, pool, errors, cancellation, and connection loss |
 | Kafka | `adapters/kafka` v1 | First-party producer contract, confirmed synchronous publication, bounded mapping, and error categories |
+| RabbitMQ Queues | `adapters/rabbitqueue` v1 with `go-rabbitmq-queues` v1.1.2 | Native synchronous publisher confirms, persistent mandatory routing and stable application message IDs. No topology or lease ownership |
 | RabbitMQ Streams | `adapters/rabbitstream` v1 with `go-rabbitmq-streams` v1.1 | First-party producer contract, broker confirmation, bounded mapping, error categories, and the target-oriented RabbitMQ transport adapter |
 | queue | adapter-pinned v1 | Standalone adapter race, coverage, fuzz, acceptance, error, and cancellation tests |
 | telemetry | adapter-pinned v1 | Runtime standard providers and propagator |
@@ -32,6 +33,7 @@ with a patched toolchain to receive standard-library security fixes.
 |---|---|---|---|
 | Application implementation | `Publish` returns `nil` | Must honor cancellation according to its transport contract | Outbox classifies returned errors and caps retries at one minute unless both limits explicitly allow more |
 | `outboxkafka.Publisher` | synchronous producer returns `nil` after broker acknowledgement | Passes the relay context through; cancellation after admission can be ambiguous | Adds no retry; `ClassifyError` keeps ambiguous and recoverable outcomes transient |
+| `outboxrabbitqueue.Publisher` | valid `PublishConfirmed` with no error or return | Cancellation before sending is not sent. Cancellation after sending can leave acceptance ambiguous | Invalid records and mandatory returns are permanent. Other failures are transient. Ambiguity needs reconciliation before automatic retry when duplicates are not safe |
 | `outboxrabbitstream.Publisher` | first-party client returns `DeliveryConfirmed` | Passes the relay context through; interruption can leave confirmation unknown | Adds no retry; definite invalid input/rejection is permanent and ambiguity is transient |
 | `outboxqueue.Publisher` | synchronous `Queue` returns `nil` | Rejects an already-canceled context; pinned `queue` has no context parameter, so an in-flight call cannot be interrupted | A queue error uses outbox retry policy; retries performed by a job worker after queue acceptance are downstream and do not cause outbox republish |
 | `outboxotel` wrapper | delegates the wrapped publisher result unchanged | Extracts context and passes the relay context through | Adds no retry; generic span failure status does not classify the error |

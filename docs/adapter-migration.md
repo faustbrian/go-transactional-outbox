@@ -12,6 +12,10 @@ from this repository; migrate to the successors.
 | Kafka | `github.com/faustbrian/go-transactional-outbox/adapters/kafka/v3` | `outboxkafka` | `github.com/faustbrian/go-transactional-outbox/adapters/gokafka/v2` | `gokafka` |
 | RabbitMQ Streams | `github.com/faustbrian/go-transactional-outbox/adapters/rabbitstream/v2` | `outboxrabbitstream` | `github.com/faustbrian/go-transactional-outbox/adapters/gorabbitstream/v2` | `gorabbitstream` |
 
+The [RabbitMQ Queue adapter](../adapters/rabbitqueue/README.md) has no legacy path.
+Keep the native client and pass its producer method to the adapter. Do not
+migrate Stream records or job payloads to this wire format.
+
 ## Source migration
 
 ### Root v2 migration

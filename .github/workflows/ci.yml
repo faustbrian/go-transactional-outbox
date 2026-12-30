@@ -39,6 +39,7 @@ jobs:
           go test -run='^$' -fuzz='^FuzzRelayOptions$' -fuzztime=100x -timeout=2m ./relay
           go test -run='^$' -fuzz='^FuzzPublisherFailures$' -fuzztime=100x -timeout=2m ./relay
           (cd adapters/kafka && go test -run='^$' -fuzz='^FuzzPublisherEnvelopeMapping$' -fuzztime=100x -timeout=5m .)
+          (cd adapters/rabbitqueue && go test -run='^$' -fuzz='^FuzzPublisherNativeQueue$' -fuzztime=100x -timeout=2m .)
           (cd adapters/rabbitstream && go test -run='^$' -fuzz='^FuzzPublisherEnvelopeOwnershipAndFailureClassification$' -fuzztime=100x -timeout=2m .)
           (cd adapters/otel && go test -run='^$' -fuzz='^FuzzTelemetryLifecycle$' -fuzztime=100x -timeout=2m .)
           (cd adapters/otel && go test -run='^$' -fuzz='^FuzzWrappedPublicationIsolation$' -fuzztime=100x -timeout=2m .)
@@ -63,6 +64,8 @@ jobs:
             testenv: ''
           - module: adapters/queue
             testenv: '-services=redis,valkey'
+          - module: adapters/rabbitqueue
+            testenv: '-services=rabbitqueue'
           - module: adapters/rabbitstream
             testenv: '-services=rabbitstream-standalone'
           - module: postgres/identity

@@ -22,6 +22,11 @@ consumer completion; a later delivered-state failure can publish it again.
 The compiled adapter example wires this publisher into a relay and runs in the
 adapter test suite.
 
+## RabbitMQ Queues
+
+[RabbitMQ Queues](../adapters/rabbitqueue/README.md) preserve event bytes and use
+native mandatory routing. Their confirms are independent of stream offsets.
+
 ## Kafka and RabbitMQ Streams
 
 Use [`adapters/kafka`](../adapters/kafka/README.md) for synchronous confirmed
