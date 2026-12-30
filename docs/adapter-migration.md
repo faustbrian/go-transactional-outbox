@@ -28,8 +28,9 @@ by this module identity change; no database migration is required solely to
 change imports.
 
 The adapter v2 releases consume root v2. Change each application's root, relay
-and adapter imports together. Existing adapter v1 releases still accept only
-root-v1 types and cannot satisfy v2 relay interfaces. The queue adapter moved to
+and adapter imports together. The native RabbitMQ Queue adapter starts at v1.0.0
+and uses root v2. Earlier v1 adapters still require root v1. The separate
+job queue adapter moved to
 `adapters/queue/v3` on `go-queue/v2`; its `Queue` interface takes go-queue v2
 `core` and `job` types. The Kafka adapter moved to `adapters/kafka/v3`
 on `go-kafka/v2`; its `Client` and `Limits` take go-kafka v2 types.
